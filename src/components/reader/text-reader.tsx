@@ -7,6 +7,8 @@ import { paginar } from "./paginar";
 import { chamadasTxt, extrairNotas, prepararMd } from "./notas-do-livro";
 import { aplicarLigacoes, ligarNotas } from "./notas-auto";
 import { coresDoFoco, cssDoFoco, frasesHtml, rehypeFrases, temMouse } from "./foco-trecho";
+import { MargemNota } from "./margem-nota";
+import { carregarMargens, chavesDasPaginas, levaMargem, type Margem } from "@/lib/margens";
 import { chaveTermo, formasDosTermos, marcarTermos, prepararTermos, separarGlossario, termoDoHref } from "./glossario";
 
 /** Leitor paginado para TXT e Markdown: páginas de ~320 palavras, quebrando em parágrafos. */
@@ -94,6 +96,19 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
     return () => document.removeEventListener("keyup", k);
   });
 
+  // margem: escrever ao lado de cada parágrafo (livros e aulas em Markdown/TXT)
+  const comMargem = !!props.margem && !!props.prefs.margem;
+  const alvoMargem = props.margem?.book_id ?? props.margem?.note_id ?? "";
+  const chaves = useMemo(() => chavesDasPaginas(pages.map((p) => p.text)), [pages]);
+  const [margens, setMargens] = useState<Map<string, Margem> | null>(null);
+  useEffect(() => {
+    setMargens(null);
+    if (!comMargem || !props.margem) return;
+    let vivo = true;
+    void carregarMargens(props.margem).then((m) => { if (vivo) setMargens(m); }).catch(() => { if (vivo) setMargens(new Map()); });
+    return () => { vivo = false; };
+  }, [comMargem, alvoMargem]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // foco no trecho: o modo que vale aqui (sem mouse → desligado)
   const [modoFoco, setModoFoco] = useState<"off" | "paragrafo" | "frase">("off");
   // (aqui a frase é feita com trechos e CSS comum: funciona em qualquer navegador)
@@ -134,28 +149,49 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
   }, [props.annotations, page]);
   // o texto da página só é refeito quando a página ou os destaques mudam: qualquer outra atualização da tela
   // (a barra de anotação abrindo, o relógio…) reaproveita os mesmos parágrafos, sem apagar a seleção
-  const corpo = useMemo(() => (
-!current ? (
-          <p className="opacity-60">Carregando…</p>
-        ) : props.format === "md" ? (
-          <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={modoFoco === "frase" ? [rehypeFrases] : []} components={{
-            a: ({ href, children, node: _n, ...p }) => (href?.startsWith("#nota-")
-              ? <sup className="nota-ref" data-nota={decodeURIComponent(href.slice(6))} role="button" tabIndex={0}>{children}</sup>
-              : href?.startsWith("#termo-")
-                ? <span className="termo-ref" data-termo={termoDoHref(href) ?? ""} role="button" tabIndex={0}>{children}</span>
-                : <a href={href} {...p}>{children}</a>),
-          }}>{marcarTermos(prepararTermos(prepararMd(aplicarLigacoes(current.text, ligacoes)), verbetes), formas)}</ReactMarkdown>
-        ) : (
-          current.text.split("\n\n").map((p, i) => {
-            const h = p.match(/^(#{1,3})\s+(.+?)\s*#*$/);
-            if (h) {
-              const Tag = (["h1", "h2", "h3"] as const)[h[1].length - 1];
-              return <Tag key={i} style={{ textAlign: "left" }}>{h[2]}</Tag>;
-            }
-            return <p key={i} dangerouslySetInnerHTML={{ __html: chamadasTxt(highlight((modoFoco === "frase" ? frasesHtml : (x: string) => x)(escape(aplicarLigacoes(p, ligacoes))), marks.map((m) => ({ ...m, quote: escape(m.quote) })))) }} />;
-          })
-        )
-  ), [current, marks, props.format, ligacoes, verbetes, formas, modoFoco]); // eslint-disable-line react-hooks/exhaustive-deps
+  const componentesMd = useMemo(() => ({
+    a: ({ href, children, node: _n, ...p }: React.ComponentProps<"a"> & { node?: unknown }) => (href?.startsWith("#nota-")
+      ? <sup className="nota-ref" data-nota={decodeURIComponent(href.slice(6))} role="button" tabIndex={0}>{children}</sup>
+      : href?.startsWith("#termo-")
+        ? <span className="termo-ref" data-termo={termoDoHref(href) ?? ""} role="button" tabIndex={0}>{children}</span>
+        : <a href={href} {...p}>{children}</a>),
+  }), []);
+  const md = (texto: string) => (
+    <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={modoFoco === "frase" ? [rehypeFrases] : []} components={componentesMd}>
+      {marcarTermos(prepararTermos(prepararMd(aplicarLigacoes(texto, ligacoes)), verbetes), formas)}
+    </ReactMarkdown>
+  );
+  const txt = (p: string, i: number) => {
+    const h = p.match(/^(#{1,3})\s+(.+?)\s*#*$/);
+    if (h) {
+      const Tag = (["h1", "h2", "h3"] as const)[h[1].length - 1];
+      return <Tag key={i} style={{ textAlign: "left" }}>{h[2]}</Tag>;
+    }
+    return <p key={i} dangerouslySetInnerHTML={{ __html: chamadasTxt(highlight((modoFoco === "frase" ? frasesHtml : (x: string) => x)(escape(aplicarLigacoes(p, ligacoes))), marks.map((m) => ({ ...m, quote: escape(m.quote) })))) }} />;
+  };
+  // o texto da página só é refeito quando a página ou os destaques mudam: qualquer outra atualização da tela
+  // (a barra de anotação abrindo, o relógio…) reaproveita os mesmos parágrafos, sem apagar a seleção
+  const corpo = useMemo(() => {
+    if (!current) return <p className="opacity-60">Carregando…</p>;
+    // com a margem: cada parágrafo numa linha — o texto e, ao lado, a célula para escrever
+    if (comMargem) {
+      if (!margens) return <p className="opacity-60">Abrindo a margem…</p>;
+      const ks = chaves[page] ?? [];
+      return current.text.split("\n\n").map((p, i) => {
+        const k = ks[i];
+        return (
+          <div key={`${i}:${k}`} className="margem-linha">
+            <div className="margem-texto">{props.format === "md" ? md(p) : txt(p, i)}</div>
+            <div className="margem-col">
+              {k && levaMargem(p) && <MargemNota alvo={props.margem!} chave={k} paragrafo={p} pagina={page} inicial={margens.get(k)?.texto ?? ""}
+                aoMudar={(t) => margens.set(k, { chave: k, trecho: "", pagina: page + 1, updated_at: "", ...margens.get(k), texto: t })} />}
+            </div>
+          </div>
+        );
+      });
+    }
+    return props.format === "md" ? md(current.text) : current.text.split("\n\n").map(txt);
+  }, [current, marks, props.format, ligacoes, verbetes, formas, modoFoco, comMargem, margens, chaves, page]); // eslint-disable-line react-hooks/exhaustive-deps
   const sobre = useRef("");
   /** o mouse sobre uma marca: as notas dela e das marcas por fora (trechos que se sobrepõem) */
   const notaSobre = useRef("");
@@ -204,10 +240,14 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
       onMouseMove={hover} onMouseLeave={() => { sobre.current = ""; cb.current.onNotaHover?.(null); notaSobre.current = ""; cb.current.onNotaLivro?.(null); }}
       onScroll={() => { if (sobre.current) { sobre.current = ""; cb.current.onNotaHover?.(null); } if (notaSobre.current) { notaSobre.current = ""; cb.current.onNotaLivro?.(null); } }}
       onClick={(e) => { if ((e.target as Element).closest?.("[data-nota],[data-termo]")) { notaDoLivro(e.target, true); return; } const m = (e.target as Element).closest?.("mark[data-anns]") as HTMLElement | null; const id = m?.dataset.anns?.split(",")[0]; if (id && !window.getSelection()?.toString().trim()) cb.current.onAnnotationClick(id); }}>
-      {modoFoco !== "off" && <style>{cssDoFoco(".reading-page", { fg: t.fg, bg: t.bg, ...coresDoFoco(t.bg, props.prefs.theme === "escuro") }, ":scope > :not(.leitor-nav):not(ul):not(ol), :scope > :is(ul, ol) > li")}</style>}
-      <article ref={artigo} data-foco={modoFoco}
-        className="reading-page prose-notes mx-auto max-w-[68ch] px-6 pt-10 pb-28" /* espaço no fim: Anterior/Próxima ficam acima do Menu e do cronômetro */
+      {modoFoco !== "off" && <style>{cssDoFoco(".reading-page", { fg: t.fg, bg: t.bg, ...coresDoFoco(t.bg, props.prefs.theme === "escuro") },
+        comMargem
+          ? ":scope > .margem-linha > .margem-texto > :not(ul):not(ol), :scope > .margem-linha > .margem-texto > :is(ul, ol) > li"
+          : ":scope > :not(.leitor-nav):not(ul):not(ol), :scope > :is(ul, ol) > li")}</style>}
+      <article ref={artigo} data-foco={modoFoco} data-margem={comMargem ? "1" : undefined}
+        className={`reading-page prose-notes mx-auto px-6 pt-10 pb-28 ${comMargem ? "" : "max-w-[68ch]"}`} /* espaço no fim: Anterior/Próxima ficam acima do Menu e do cronômetro */
         style={{
+          ...(comMargem ? { maxWidth: "calc(68ch + 21rem)" } : {}),
           fontSize: `${props.prefs.sizePt}pt`,
           lineHeight: props.prefs.lineHeight,
           fontFamily: FONTS[props.prefs.font].css,

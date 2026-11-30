@@ -14,6 +14,8 @@ export interface ReaderPrefs {
   lineHeight: number; // 1, 1.15, 1.5, 2
   /** foco no trecho: o texto nublado e o trecho sob o mouse nítido, em relevo */
   foco?: "off" | "paragrafo" | "frase";
+  /** margem ao lado dos parágrafos, para escrever (síntese, comentário…) */
+  margem?: boolean;
 }
 
 export const DEFAULT_PREFS: ReaderPrefs = { theme: "auto", font: "times", sizePt: 12, justify: true, lineHeight: 1.5, foco: "off" };
@@ -74,6 +76,8 @@ export interface ReaderProps {
   onNotaHover?: (h: NotaHover | null) => void;
   /** a chamada de uma nota do livro sob o mouse (ou tocada); null = saiu */
   onNotaLivro?: (n: NotaDoLivro | null) => void;
+  /** de quem são as notas de margem (livro ou aula); sem isto, a margem não aparece */
+  margem?: { book_id?: string; note_id?: string } | null;
 }
 export interface NotaHover { ids: string[]; left: number; right: number; top: number; bottom: number }
 /** uma nota do próprio livro (rodapé/fim) sob o mouse: o número, o texto e onde está a chamada; fixa = aberta por toque/clique */

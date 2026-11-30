@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check, ChevronLeft, ChevronRight, CircleCheck, Download, ListChecks, ListTree, NotebookPen, Pencil, Quote, Type, X, ZoomIn, ZoomOut,
+  PanelRight, PanelRightClose,
 } from "lucide-react";
 import { TextReader } from "@/components/reader/text-reader";
 import { TarefasDaAula } from "@/components/tarefas-da-aula";
@@ -267,6 +268,9 @@ export default function AulaAberta() {
             {toc.length > 0 && (
               <button className="p-2 opacity-70 hover:opacity-100" title="Sumário" onClick={() => setPainel(painel === "sumario" ? null : "sumario")}><ListTree size={18} /></button>
             )}
+            <button className={`p-2 hover:opacity-100 ${prefs.margem ? "opacity-100" : "opacity-70"}`} aria-pressed={!!prefs.margem}
+              title={prefs.margem ? "Fechar a margem" : "Margem: escrever ao lado dos parágrafos (síntese, comentário…)"}
+              onClick={() => setPrefs({ ...prefs, margem: !prefs.margem })}>{prefs.margem ? <PanelRightClose size={18} /> : <PanelRight size={18} />}</button>
             <button className="p-2 opacity-70 hover:opacity-100" title="Aparência" onClick={() => setPainel(painel === "aa" ? null : "aa")}><Type size={18} /></button>
           </>
         )}
@@ -312,7 +316,7 @@ export default function AulaAberta() {
               annotations={[]}
               onTurn={(w, fwd) => tracker.current?.turn(w, fwd)}
               onView={(w, last) => tracker.current?.see(w, last)}
-              onToc={setToc} onCapitulo={setFaltamCap} onNotaLivro={setNotaLivro}
+              onToc={setToc} onCapitulo={setFaltamCap} onNotaLivro={setNotaLivro} margem={{ note_id: aula.id }}
               onLocation={(loc, p, l) => {
                 if (loc) setLocal(loc);
                 setProgresso(p);
