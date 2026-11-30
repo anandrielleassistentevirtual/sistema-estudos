@@ -182,7 +182,14 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
         return (
           <div key={`${i}:${k}`} className="margem-linha">
             <div className="margem-texto">{props.format === "md" ? md(p) : txt(p, i)}</div>
-            <div className="margem-col">
+            <div className="margem-col" onMouseDown={(e) => {
+              // clique na coluna fora da caixa de texto (bordas, folga): o cursor vai para o fim da nota
+              const ta = (e.currentTarget as HTMLElement).querySelector("textarea");
+              if (!ta || e.target === ta) return;
+              e.preventDefault();
+              ta.focus();
+              ta.setSelectionRange(ta.value.length, ta.value.length);
+            }}>
               {k && levaMargem(p) && <MargemNota alvo={props.margem!} chave={k} paragrafo={p} pagina={page} inicial={margens.get(k)?.texto ?? ""}
                 aoMudar={(t) => margens.set(k, { chave: k, trecho: "", pagina: page + 1, updated_at: "", ...margens.get(k), texto: t })} />}
             </div>

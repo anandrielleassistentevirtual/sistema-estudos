@@ -670,8 +670,11 @@ button.termo-ref { font: inherit; color: inherit; padding: 0; background: none; 
 }
 /* uma linha fina entre as células da margem, como nas linhas da escaleta */
 .reading-page[data-margem] .margem-linha + .margem-linha .margem-col { border-top: 1px solid color-mix(in srgb, currentColor 7%, transparent); }
+/* a célula inteira é a área de escrever: da altura do parágrafo ao lado (clicar em qualquer ponto já escreve) */
+.reading-page[data-margem] .margem-col { cursor: text; display: flex; flex-direction: column; }
+.margem-nota { flex: 1; display: flex; flex-direction: column; }
 .margem-nota textarea {
-  display: block; width: 100%; min-height: 2.4em; resize: none; outline: none; border: 0;
+  display: block; width: 100%; flex: 1; min-height: 2.4em; resize: none; outline: none; border: 0; cursor: text;
   background: transparent; color: inherit; font: inherit; padding: .2rem .35rem; margin: -.2rem -.35rem; border-radius: 6px;
   transition: background-color .15s ease;
 }
