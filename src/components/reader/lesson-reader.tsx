@@ -114,6 +114,7 @@ export function LessonReader({ note, prefs, onProgress, onPosition }: {
           onWordCount={() => {}}
           onAnnotationClick={() => {}}
           onNotaLivro={setNotaLivro}
+          margem={{ note_id: note.id }}
         />
         <NotaLivroBalao nota={notaLivro} onFechar={() => setNotaLivroEstado(null)} />
       </div>

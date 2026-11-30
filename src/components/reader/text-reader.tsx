@@ -97,7 +97,8 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
   });
 
   // margem: escrever ao lado de cada parágrafo (livros e aulas em Markdown/TXT)
-  const comMargem = !!props.margem && !!props.prefs.margem;
+  // sempre aberta: anotar não pode custar nem um clique
+  const comMargem = !!props.margem;
   const alvoMargem = props.margem?.book_id ?? props.margem?.note_id ?? "";
   const chaves = useMemo(() => chavesDasPaginas(pages.map((p) => p.text)), [pages]);
   const [margens, setMargens] = useState<Map<string, Margem> | null>(null);

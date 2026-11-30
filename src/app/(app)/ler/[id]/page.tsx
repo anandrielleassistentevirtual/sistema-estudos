@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Compass, Download, Highlighter, Layers, ListTree, PanelRight, PanelRightClose, Trash2, Type, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Compass, Download, Highlighter, Layers, ListTree, Trash2, Type, X, ZoomIn, ZoomOut } from "lucide-react";
 import { loadPrefs, useEffectiveTheme } from "@/components/reader/prefs";
 import { EpubReader } from "@/components/reader/epub-reader";
 import { PrefsPanel } from "@/components/reader/prefs-panel";
@@ -284,11 +284,6 @@ export default function Ler() {
         {toc.length > 0 && (
           <button className="p-2 opacity-70 hover:opacity-100" onClick={() => { setShowToc(!showToc); setShowPrefs(false); setShowAnns(false); setShowRoteiro(false); }} title="Sumário"><ListTree size={18} /></button>
         )}
-        {book && book.format !== "epub" && (
-          <button className={`p-2 hover:opacity-100 ${prefs.margem ? "opacity-100" : "opacity-70"}`} aria-pressed={!!prefs.margem}
-            title={prefs.margem ? "Fechar a margem" : "Margem: escrever ao lado dos parágrafos (síntese, comentário…)"}
-            onClick={() => setPrefs({ ...prefs, margem: !prefs.margem })}>{prefs.margem ? <PanelRightClose size={18} /> : <PanelRight size={18} />}</button>
-        )}
         <button className="p-2 opacity-70 hover:opacity-100" onClick={() => { setShowPrefs(!showPrefs); setShowAnns(false); setShowToc(false); setShowRoteiro(false); }} title="Aparência"><Type size={18} /></button>
         <button className="p-2 opacity-70 hover:opacity-100 relative" onClick={() => { setShowAnns(!showAnns); setShowPrefs(false); setShowToc(false); setShowRoteiro(false); }} title="Anotações">
           <Highlighter size={18} />
@@ -317,11 +312,11 @@ export default function Ler() {
           book.format === "epub" ? (
             <EpubReader ref={reader} data={blob} format="epub" startAt={book.last_location} prefs={view} annotations={anns} onSecao={setSecao} onCapitulo={setFaltamCap} onNotaHover={setNotaHover} onNotaLivro={setNotaLivro}
               onTurn={onTurn} onLocation={onLocation} onSelect={setSel} onWordCount={onWordCount}
-              onAnnotationClick={() => setShowAnns(true)} onToc={setToc} onView={(w, last) => tracker.current?.see(w, last)} margem={{ book_id: book.id }} />
+              onAnnotationClick={() => setShowAnns(true)} onToc={setToc} onView={(w, last) => tracker.current?.see(w, last)} />
           ) : (
             <TextReader ref={reader} data={blob} format={book.format as "txt" | "md"} startAt={book.last_location} prefs={view} annotations={anns} onCapitulo={setFaltamCap} onNotaHover={setNotaHover} onNotaLivro={setNotaLivro}
               onTurn={onTurn} onLocation={onLocation} onSelect={setSel} onWordCount={onWordCount}
-              onAnnotationClick={() => setShowAnns(true)} onToc={setToc} onView={(w, last) => tracker.current?.see(w, last)} />
+              onAnnotationClick={() => setShowAnns(true)} onToc={setToc} onView={(w, last) => tracker.current?.see(w, last)}  margem={{ book_id: book.id }} />
           )
         )}
         {!blob && <div className="p-10 opacity-60 text-sm">Baixando o livro…</div>}
