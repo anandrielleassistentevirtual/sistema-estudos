@@ -102,11 +102,14 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
   const alvoMargem = props.margem?.book_id ?? props.margem?.note_id ?? "";
   const chaves = useMemo(() => chavesDasPaginas(pages.map((p) => p.text)), [pages]);
   const [margens, setMargens] = useState<Map<string, Margem> | null>(null);
+  /** quantas notas de margem já existem (no livro ou na aula): o rótulo da margem conta, para dar vontade de continuar */
+  const [nNotas, setNNotas] = useState(0);
+  const contarNotas = (m: Map<string, Margem>) => [...m.values()].filter((x) => x.texto?.trim()).length;
   useEffect(() => {
     setMargens(null);
     if (!comMargem || !props.margem) return;
     let vivo = true;
-    void carregarMargens(props.margem).then((m) => { if (vivo) setMargens(m); }).catch(() => { if (vivo) setMargens(new Map()); });
+    void carregarMargens(props.margem).then((m) => { if (vivo) { setMargens(m); setNNotas(contarNotas(m)); } }).catch(() => { if (vivo) setMargens(new Map()); });
     return () => { vivo = false; };
   }, [comMargem, alvoMargem]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -178,6 +181,16 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
     if (comMargem) {
       if (!margens) return <p className="opacity-60">Abrindo a margem…</p>;
       const ks = chaves[page] ?? [];
+      const naPagina = ks.filter((k) => k && margens.get(k)?.texto?.trim()).length;
+      const onde = props.margem?.book_id ? "no livro" : "na aula";
+      const cabeca = (
+        <div className="margem-cabeca" aria-hidden>
+          Margem
+          {nNotas === 0
+            ? <span>· escreva ao lado de qualquer parágrafo</span>
+            : <><b>{naPagina}</b><span>nesta página · {nNotas} {onde}</span></>}
+        </div>
+      );
       return current.text.split("\n\n").map((p, i) => {
         const k = ks[i];
         return (
@@ -191,15 +204,20 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
               ta.focus();
               ta.setSelectionRange(ta.value.length, ta.value.length);
             }}>
+              {i === 0 && cabeca}
               {k && levaMargem(p) && <MargemNota alvo={props.margem!} chave={k} paragrafo={p} pagina={page} inicial={margens.get(k)?.texto ?? ""}
-                aoMudar={(t) => margens.set(k, { chave: k, trecho: "", pagina: page + 1, updated_at: "", ...margens.get(k), texto: t })} />}
+                aoMudar={(t) => {
+                  const antes = !!margens.get(k)?.texto?.trim();
+                  margens.set(k, { chave: k, trecho: "", pagina: page + 1, updated_at: "", ...margens.get(k), texto: t });
+                  if (antes !== !!t.trim()) setNNotas(contarNotas(margens));
+                }} />}
             </div>
           </div>
         );
       });
     }
     return props.format === "md" ? md(current.text) : current.text.split("\n\n").map(txt);
-  }, [current, marks, props.format, ligacoes, verbetes, formas, modoFoco, comMargem, margens, chaves, page]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [current, marks, props.format, ligacoes, verbetes, formas, modoFoco, comMargem, margens, chaves, page, nNotas]); // eslint-disable-line react-hooks/exhaustive-deps
   const sobre = useRef("");
   /** o mouse sobre uma marca: as notas dela e das marcas por fora (trechos que se sobrepõem) */
   const notaSobre = useRef("");
@@ -244,7 +262,7 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
   }
 
   return (
-    <div ref={box} className="w-full h-full overflow-y-auto" style={{ background: t.bg, color: t.fg }} onMouseUp={onMouseUp} onTouchEnd={onMouseUp}
+    <div ref={box} className="leitor leitor-folha w-full h-full overflow-y-auto" style={{ background: t.bg, color: t.fg, "--l-bg": t.bg, "--l-fg": t.fg } as React.CSSProperties} onMouseUp={onMouseUp} onTouchEnd={onMouseUp}
       onMouseMove={hover} onMouseLeave={() => { sobre.current = ""; cb.current.onNotaHover?.(null); notaSobre.current = ""; cb.current.onNotaLivro?.(null); }}
       onScroll={() => { if (sobre.current) { sobre.current = ""; cb.current.onNotaHover?.(null); } if (notaSobre.current) { notaSobre.current = ""; cb.current.onNotaLivro?.(null); } }}
       onClick={(e) => { if ((e.target as Element).closest?.("[data-nota],[data-termo]")) { notaDoLivro(e.target, true); return; } const m = (e.target as Element).closest?.("mark[data-anns]") as HTMLElement | null; const id = m?.dataset.anns?.split(",")[0]; if (id && !window.getSelection()?.toString().trim()) cb.current.onAnnotationClick(id); }}>
@@ -253,9 +271,8 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
           ? ":scope > .margem-linha > .margem-texto > :not(ul):not(ol), :scope > .margem-linha > .margem-texto > :is(ul, ol) > li"
           : ":scope > :not(.leitor-nav):not(ul):not(ol), :scope > :is(ul, ol) > li")}</style>}
       <article ref={artigo} data-foco={modoFoco} data-margem={comMargem ? "1" : undefined}
-        className={`reading-page prose-notes mx-auto px-6 pt-10 pb-28 ${comMargem ? "" : "max-w-[68ch]"}`} /* espaço no fim: Anterior/Próxima ficam acima do Menu e do cronômetro */
+        className={`reading-page prose-notes mx-auto px-6 pt-12 pb-28 ${comMargem ? "" : "max-w-[68ch]"}`} /* espaço no fim: Anterior/Próxima ficam acima do Menu e do cronômetro */
         style={{
-          ...(comMargem ? { maxWidth: "calc(68ch + 21rem)" } : {}),
           fontSize: `${props.prefs.sizePt}pt`,
           lineHeight: props.prefs.lineHeight,
           fontFamily: FONTS[props.prefs.font].css,
@@ -265,10 +282,10 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
       >
         {corpo}
         {current && (
-          <div className="leitor-nav flex justify-between items-center mt-10 text-sm opacity-70 font-sans">
-            <button className="rounded-lg border border-current/20 px-3 py-1.5 hover:bg-current/5 disabled:opacity-40" onClick={() => go(page - 1)} disabled={page === 0}>← Anterior</button>
-            <span>{page + 1} / {pages.length}</span>
-            <button className="rounded-lg border border-current/20 px-3 py-1.5 hover:bg-current/5 disabled:opacity-40" onClick={() => go(page + 1)} disabled={page >= pages.length - 1}>Próxima →</button>
+          <div className={`leitor-nav leitor-pag ${comMargem ? "max-w-[68ch] mx-auto" : ""}`}>
+            <button onClick={() => go(page - 1)} disabled={page === 0}>← Anterior</button>
+            <span>{page + 1} de {pages.length}</span>
+            <button onClick={() => go(page + 1)} disabled={page >= pages.length - 1}>Próxima →</button>
           </div>
         )}
       </article>
