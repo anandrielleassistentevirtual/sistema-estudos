@@ -658,38 +658,147 @@ button.termo-ref { font: inherit; color: inherit; padding: 0; background: none; 
 .verbete table { font-size: 12.5px; border-collapse: collapse; width: 100%; }
 .verbete th, .verbete td { border-bottom: 1px solid var(--border); padding: 3px 6px 3px 0; text-align: left; vertical-align: top; }
 
-/* Margem do leitor: cada parágrafo numa linha — o texto e, ao lado, a célula para escrever (como a escaleta) */
-.reading-page[data-margem] .margem-linha {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(13rem, 19rem); column-gap: 1.6rem;
+/* ───────────── Leitor (livros e aulas) ─────────────
+   O ambiente de leitura usa as cores do próprio tema do leitor (claro, sépia, escuro), passadas no elemento raiz
+   como --l-bg e --l-fg; tudo o mais (linhas, botões, cartões, a margem) deriva delas, para nada destoar da página.
+   --l-acento é a cor da área (Leitura nos livros, Estudos nas aulas). */
+.leitor {
+  --l-linha: color-mix(in srgb, var(--l-fg) 9%, transparent);
+  --l-suave: color-mix(in srgb, var(--l-fg) 58%, transparent);
+  --l-fraco: color-mix(in srgb, var(--l-fg) 38%, transparent);
+  --l-chrome: color-mix(in srgb, var(--l-fg) 5%, var(--l-bg));
+  --l-hover: color-mix(in srgb, var(--l-fg) 7%, transparent);
+  --l-cartao: color-mix(in srgb, var(--l-fg) 4%, var(--l-bg));
+  --l-acento: var(--leitor-area, var(--area-leitura));
+  background: var(--l-bg); color: var(--l-fg);
 }
+.leitor-topo {
+  display: flex; align-items: center; gap: .5rem; height: 3.25rem; padding: 0 .75rem; flex-shrink: 0;
+  border-bottom: 1px solid var(--l-linha); background: var(--l-bg);
+}
+.leitor-titulo { min-width: 0; flex: 1; line-height: 1.2; }
+.leitor-titulo > :first-child { font-size: 14px; font-weight: 600; letter-spacing: -.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.leitor-titulo > :nth-child(2) { font-size: 11.5px; color: var(--l-suave); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* os controles ficam numa camada: as classes utilitárias (hidden, sm:inline-flex…) continuam valendo sobre eles */
+@layer components {
+/* os números da sessão: discretos, juntos, sem caixa */
+.leitor-sessao { display: flex; align-items: center; gap: .55rem; font-size: 12px; color: var(--l-suave); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.leitor-sessao > * + *::before { content: "·"; margin-right: .55rem; color: var(--l-fraco); }
+/* os botões: todos do mesmo tamanho, sem borda; o grupo é uma pílula fina */
+.leitor-grupo { display: inline-flex; align-items: center; gap: 1px; padding: 2px; border-radius: 11px; border: 1px solid var(--l-linha); }
+.leitor-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem; height: 2rem; min-width: 2rem; padding: 0 .45rem;
+  border-radius: 8px; font-size: 12.5px; color: var(--l-suave); transition: background-color .15s ease, color .15s ease; white-space: nowrap;
+}
+.leitor-btn:hover { background: var(--l-hover); color: var(--l-fg); }
+.leitor-btn[aria-pressed="true"] { background: var(--l-hover); color: var(--l-fg); }
+.leitor-btn:disabled { opacity: .35; pointer-events: none; }
+.leitor-btn:focus-visible { outline: 2px solid var(--l-acento); outline-offset: 1px; }
+.leitor-sep { width: 1px; height: 1.25rem; background: var(--l-linha); flex-shrink: 0; }
+/* ação principal do leitor (Salvar, Concluir): a cor do texto sobre o papel */
+.leitor-primario {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem; height: 2rem; padding: 0 .8rem; border-radius: 9px;
+  background: var(--l-fg); color: var(--l-bg); font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: opacity .15s ease;
+}
+.leitor-primario:hover { opacity: .88; }
+.leitor-aviso-faixa { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .25rem .75rem; padding: .45rem .75rem; font-size: 12px; border-bottom: 1px solid var(--l-linha); background: var(--l-cartao); flex-shrink: 0; }
+/* cartões e painéis por cima da página (seleção, anotações): o mesmo papel, um tom acima */
+.leitor-cartao {
+  background: color-mix(in srgb, var(--l-fg) 3%, var(--l-bg)); color: var(--l-fg);
+  border: 1px solid var(--l-linha); border-radius: 16px;
+  box-shadow: 0 18px 50px -12px rgb(0 0 0 / .28), 0 2px 8px rgb(0 0 0 / .08);
+}
+.leitor-painel { background: var(--l-bg); color: var(--l-fg); border-left: 1px solid var(--l-linha); }
+.leitor-campo {
+  width: 100%; background: var(--l-cartao); color: var(--l-fg); border: 1px solid var(--l-linha); border-radius: 10px;
+  padding: .45rem .7rem; font-size: 13.5px; outline: none; transition: border-color .15s ease, box-shadow .15s ease;
+}
+.leitor-campo::placeholder { color: var(--l-fraco); }
+.leitor-campo:focus { border-color: color-mix(in srgb, var(--l-acento) 55%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--l-acento) 15%, transparent); }
+}
+/* rodapé: a linha de progresso fina e, no meio, onde você está */
+.leitor-rodape { display: flex; align-items: center; gap: .6rem; height: 2.5rem; padding: 0 .75rem; font-size: 12px; color: var(--l-suave); flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.leitor-progresso { flex: 1; height: 3px; border-radius: 99px; background: var(--l-linha); overflow: hidden; }
+.leitor-progresso > span { display: block; height: 100%; border-radius: 99px; background: var(--l-acento); transition: width .4s ease; }
+
+/* a página */
+.leitor-folha { container-type: inline-size; }
+.leitor .reading-page h1 { font-size: 1.75em; font-weight: 600; letter-spacing: -.012em; line-height: 1.2; margin: .2em 0 .9em; }
+.leitor .reading-page h2 { font-size: 1.28em; font-weight: 600; letter-spacing: -.006em; margin: 1.6em 0 .6em; }
+.leitor .reading-page h3 { font-size: 1.08em; font-weight: 600; margin: 1.3em 0 .45em; }
+.leitor .reading-page blockquote {
+  border-left: 2px solid var(--l-acento); color: inherit; opacity: .86; font-style: italic;
+  padding: .15em 0 .15em 1.1em; margin: 1.3em 0;
+}
+.leitor .reading-page hr { border: 0; height: 1px; background: var(--l-linha); margin: 2em auto; width: 40%; }
+/* Anterior / Próxima: discretos, no pé da página */
+.leitor-pag { display: flex; justify-content: space-between; align-items: center; margin-top: 3rem; font-family: var(--font-sans); font-size: 13px; color: var(--l-suave); font-variant-numeric: tabular-nums; }
+.leitor-pag button { display: inline-flex; align-items: center; gap: .35rem; height: 2.1rem; padding: 0 .9rem; border-radius: 99px; border: 1px solid var(--l-linha); transition: background-color .15s ease, color .15s ease; }
+.leitor-pag button:hover { background: var(--l-hover); color: var(--l-fg); }
+.leitor-pag button:disabled { opacity: .35; pointer-events: none; }
+
+/* Margem: cada parágrafo numa linha — o texto e, ao lado, o lugar de escrever.
+   Sem grade de células: a margem é papel em branco; só o que foi escrito aparece, como um bilhete preso ao parágrafo. */
+.reading-page[data-margem] .margem-linha {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(13rem, 18rem); column-gap: 2rem;
+  max-width: calc(68ch + 20rem); margin-inline: auto;
+}
+/* tela larga: o texto fica no centro e a margem no espaço vazio à direita (simétrico) */
+@container (min-width: 1120px) {
+  .reading-page[data-margem] .margem-linha { grid-template-columns: minmax(15rem, 1fr) minmax(0, 68ch) minmax(15rem, 1fr); column-gap: 0; max-width: none; }
+  .reading-page[data-margem] .margem-linha > .margem-texto { grid-column: 2; }
+  .reading-page[data-margem] .margem-linha > .margem-col { grid-column: 3; padding-left: 2.5rem; max-width: 21rem; }
+}
+.reading-page[data-margem] .margem-texto > :first-child { margin-top: 0; }
+.reading-page[data-margem] .margem-texto > blockquote:last-child { margin-bottom: .8em; }
+/* cada bloco está na sua linha (as margens não se juntam): o título de seção ganha o respiro antes dele */
+.reading-page[data-margem] .margem-linha:has(> .margem-texto > :is(h2, h3):first-child) { padding-top: 1.1em; }
+.reading-page[data-margem] .margem-texto { border-radius: 10px; transition: background-color .2s ease, box-shadow .2s ease; }
 .reading-page[data-margem] .margem-col {
-  border-left: 1px solid color-mix(in srgb, currentColor 13%, transparent);
-  padding: .55rem 0 .55rem 1rem;
-  font-family: var(--font-sans), system-ui, sans-serif; font-size: max(12.5px, .74em); line-height: 1.45;
+  padding: .15rem 0 .9rem; display: flex; flex-direction: column; cursor: text;
+  font-family: var(--font-sans), system-ui, sans-serif; font-size: max(12.5px, .78em); line-height: 1.5;
   text-align: left; hyphens: manual;
 }
-/* uma linha fina entre as células da margem, como nas linhas da escaleta */
-.reading-page[data-margem] .margem-linha + .margem-linha .margem-col { border-top: 1px solid color-mix(in srgb, currentColor 7%, transparent); }
-/* a célula inteira é a área de escrever: da altura do parágrafo ao lado (clicar em qualquer ponto já escreve) */
-.reading-page[data-margem] .margem-col { cursor: text; display: flex; flex-direction: column; }
-.margem-nota { flex: 1; display: flex; flex-direction: column; }
+/* o rótulo no alto da margem: diz onde escrever e quanto já foi escrito */
+.margem-cabeca { display: flex; align-items: center; gap: .4rem; margin-bottom: .7rem; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--l-fraco, currentColor); font-weight: 600; cursor: default; }
+.margem-cabeca b { font-weight: 600; color: var(--l-acento, currentColor); letter-spacing: 0; text-transform: none; font-size: 11.5px; }
+.margem-cabeca span { letter-spacing: 0; text-transform: none; font-weight: 500; font-size: 11.5px; }
+.margem-nota { flex: 1; display: flex; flex-direction: column; position: relative; }
 .margem-nota textarea {
-  display: block; width: 100%; flex: 1; min-height: 2.4em; resize: none; outline: none; border: 0; cursor: text;
-  background: transparent; color: inherit; font: inherit; padding: .2rem .35rem; margin: -.2rem -.35rem; border-radius: 6px;
-  transition: background-color .15s ease;
+  display: block; width: 100%; flex: 1; min-height: 2.2em; resize: none; outline: none; border: 0; cursor: text;
+  background: transparent; color: inherit; font: inherit; padding: .35rem .75rem; border-radius: 10px;
+  border-left: 2px solid transparent;
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
+/* vazia: nada à vista; o convite aparece ao passar pelo parágrafo */
 .margem-nota textarea::placeholder { color: transparent; transition: color .15s ease; }
-.margem-linha:hover .margem-nota textarea::placeholder, .margem-nota textarea:focus::placeholder { color: color-mix(in srgb, currentColor 38%, transparent); }
-.margem-nota textarea:hover { background: color-mix(in srgb, currentColor 3%, transparent); }
-.margem-nota textarea:focus { background: color-mix(in srgb, currentColor 5%, transparent); }
-.margem-estado { position: absolute; right: 0; bottom: -1.05rem; font-size: 10.5px; opacity: .5; }
+.margem-linha:hover .margem-nota textarea::placeholder { color: var(--l-fraco, color-mix(in srgb, currentColor 38%, transparent)); }
+.margem-nota:not([data-cheia]) textarea:hover { background: var(--l-hover, color-mix(in srgb, currentColor 4%, transparent)); }
+/* escrita: um bilhete na cor da área, preso ao parágrafo */
+.margem-nota[data-cheia] textarea {
+  flex: 0 0 auto; background: color-mix(in srgb, var(--l-acento, currentColor) 8%, transparent);
+  border-left-color: color-mix(in srgb, var(--l-acento, currentColor) 70%, transparent); border-radius: 3px 10px 10px 3px;
+}
+.margem-nota textarea:focus {
+  flex: 0 0 auto; background: color-mix(in srgb, var(--l-acento, currentColor) 10%, transparent);
+  border-left-color: var(--l-acento, currentColor); border-radius: 3px 10px 10px 3px;
+  box-shadow: 0 6px 22px -10px color-mix(in srgb, var(--l-acento, currentColor) 60%, transparent);
+}
+.margem-nota textarea:focus::placeholder { color: var(--l-fraco, color-mix(in srgb, currentColor 38%, transparent)); }
+/* o parágrafo que está sendo anotado se acende de leve: dá para ver a que trecho a nota pertence */
+.reading-page[data-margem] .margem-linha:has(textarea:focus) > .margem-texto {
+  background: color-mix(in srgb, var(--l-acento, currentColor) 6%, transparent);
+  box-shadow: 0 0 0 .55rem color-mix(in srgb, var(--l-acento, currentColor) 6%, transparent);
+}
+.margem-estado { align-self: flex-end; margin-top: .25rem; font-size: 10.5px; color: var(--l-fraco, currentColor); display: inline-flex; align-items: center; gap: .25rem; }
+.margem-estado[data-erro] { color: var(--critical); }
 /* celular: a margem vai para baixo do parágrafo */
 @media (max-width: 767px) {
-  .reading-page[data-margem] .margem-linha { grid-template-columns: minmax(0, 1fr); }
-  .reading-page[data-margem] .margem-col { border-left: 0; padding: .1rem 0 .6rem .8rem; border-left: 2px solid color-mix(in srgb, currentColor 12%, transparent); }
-  .reading-page[data-margem] .margem-linha + .margem-linha .margem-col { border-top: 0; }
-  .reading-page[data-margem] .margem-col:empty { display: none; }
-  /* sem mouse: o convite fica sempre à vista, discreto, e a célula vazia é baixa */
-  .margem-nota textarea { min-height: 1.7em; }
-  .margem-nota textarea::placeholder { color: color-mix(in srgb, currentColor 30%, transparent); }
+  .reading-page[data-margem] .margem-linha { grid-template-columns: minmax(0, 1fr); column-gap: 0; }
+  .reading-page[data-margem] .margem-col { padding: 0 0 .8rem; }
+  .reading-page[data-margem] .margem-col:empty, .margem-cabeca { display: none; }
+  /* sem mouse: o convite fica à vista, discreto, numa linha só */
+  .margem-nota textarea { min-height: 1.9em; }
+  .margem-nota:not([data-cheia]) textarea { padding-top: .1rem; padding-bottom: .1rem; }
+  .margem-nota textarea::placeholder { color: var(--l-fraco, color-mix(in srgb, currentColor 30%, transparent)); }
 }

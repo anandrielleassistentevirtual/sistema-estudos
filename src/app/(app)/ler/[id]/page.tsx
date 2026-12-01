@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Compass, Download, Highlighter, Layers, ListTree, Trash2, Type, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Compass, Download, Highlighter, Layers, ListTree, Maximize2, Trash2, Type, X, ZoomIn, ZoomOut } from "lucide-react";
 import { loadPrefs, useEffectiveTheme } from "@/components/reader/prefs";
 import { EpubReader } from "@/components/reader/epub-reader";
 import { PrefsPanel } from "@/components/reader/prefs-panel";
@@ -17,7 +17,7 @@ import { supabase, fire } from "@/lib/supabase/client";
 import type { Annotation, Book } from "@/lib/types";
 import { useTimerEstado } from "@/components/timer-context";
 import { literaryFromHighlight } from "@/lib/zettel";
-import { BotaoFoco, DicaNaoPerturbe, SairDoFoco, useModoFoco } from "@/components/reader/modo-foco";
+import { DicaNaoPerturbe, SairDoFoco, useModoFoco } from "@/components/reader/modo-foco";
 import { NotaLivroBalao, NotasBalao } from "@/components/reader/notas-balao";
 import { RoteiroLeitura, type LivroRoteiro } from "@/components/roteiro-leitura";
 import { COR_NIVEL, MOTIVOS_LEITURA, NIVEIS_LEITURA, progressoDoRoteiro, type Roteiro } from "@/lib/adler";
@@ -241,63 +241,68 @@ export default function Ler() {
   }
 
   return (
-    <div ref={raiz} className="fixed inset-0 z-20 flex flex-col pt-safe pb-safe" style={{ background: t.bg, color: t.fg }}>
+    <div ref={raiz} className="leitor fixed inset-0 z-20 flex flex-col pt-safe pb-safe" style={{ background: t.bg, color: t.fg, "--l-bg": t.bg, "--l-fg": t.fg, "--leitor-area": "var(--area-leitura)" } as React.CSSProperties}>
       {!foco && (
-      <header className="flex items-center gap-2 px-3 h-12 border-b shrink-0" style={{ borderColor: tema === "escuro" ? "#2f2f2c" : "#00000014" }}>
-        <Link href="/biblioteca" className="p-2 opacity-70 hover:opacity-100" title="Voltar"><ChevronLeft size={18} /></Link>
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium truncate">{book?.title ?? "Carregando…"}</div>
-          {label && <div className="text-[11px] opacity-60 truncate">{label}</div>}
+      <header className="leitor-topo">
+        <Link href="/biblioteca" className="leitor-btn" title="Voltar à Biblioteca" aria-label="Voltar"><ChevronLeft size={18} /></Link>
+        <div className="leitor-titulo">
+          <div>{book?.title ?? "Carregando…"}</div>
+          {label && <div>{label}</div>}
         </div>
-        <div className="hidden sm:flex items-center gap-3 text-xs opacity-70 tabular-nums font-mono" title="Esta sessão de leitura">
+        <div className="leitor-sessao hidden lg:flex" title="Esta sessão de leitura: tempo, palavras e ritmo">
           <span>{fmtClock(session.seconds)}</span>
           <span>{nf.format(session.words)} pal.</span>
           <span>{wpm ? `${wpm} ppm` : "— ppm"}</span>
+          {book?.status === "lendo" && <span title="Progresso no livro">{Math.round(progress * 100)}%</span>}
         </div>
-        {book?.status === "lendo" && <span className="text-xs opacity-70 tabular-nums w-10 text-right" title="Progresso no livro">{Math.round(progress * 100)}%</span>}
-        <div className="flex items-center rounded-lg border mx-1" style={{ borderColor: tema === "escuro" ? "#2f2f2c" : "#00000018" }} title="Zoom (teclas + e −)">
-          <button className="p-1.5 opacity-70 hover:opacity-100 disabled:opacity-30" onClick={() => setZoom(-1)} disabled={zoom <= ZOOM[0]} aria-label="Diminuir"><ZoomOut size={16} /></button>
-          <button className="text-xs tabular-nums w-11 text-center opacity-80 hover:opacity-100" onClick={() => setPrefs((p) => ({ ...p, sizePt: 12 }))} title="Voltar a 100%">{zoom}%</button>
-          <button className="p-1.5 opacity-70 hover:opacity-100 disabled:opacity-30" onClick={() => setZoom(1)} disabled={zoom >= ZOOM[ZOOM.length - 1]} aria-label="Aumentar"><ZoomIn size={16} /></button>
-        </div>
+        {book?.status === "lendo" && <span className="leitor-sessao lg:hidden" title="Progresso no livro">{Math.round(progress * 100)}%</span>}
         {progress > 0.97 && book?.status === "lendo" && (
-          <button className="btn text-xs py-1" onClick={markRead}><Check size={14} /> Concluir</button>
+          <button className="leitor-primario" onClick={markRead}><Check size={14} /> Concluir</button>
         )}
-        {book && book.format !== "fisico" && (
-          <button className="p-2 opacity-70 hover:opacity-100 hidden sm:block" title="Baixar o arquivo do livro" onClick={() => book && void saveBookFile(book)}><Download size={18} /></button>
-        )}
-        {book && (() => {
-          const nv = book.nivel_leitura ?? null;
-          const pr = nv ? progressoDoRoteiro(nv, (book.roteiro as Roteiro) ?? {}) : null;
-          return (
-            <button className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs hover:opacity-100 ${showRoteiro ? "opacity-100" : "opacity-80"}`}
-              style={{ borderColor: nv ? COR_NIVEL[nv] : "color-mix(in srgb, currentColor 22%, transparent)" }}
-              title={nv ? `Nível ${NIVEIS_LEITURA[nv].nome.toLowerCase()}${book.motivo_leitura ? ` · ${MOTIVOS_LEITURA[book.motivo_leitura].nome.toLowerCase()}` : ""} (Adler): ${pr?.feitas} de ${pr?.total} etapas` : "Motivo e nível de leitura (Adler, Como ler livros)"}
-              onClick={() => { setShowRoteiro(!showRoteiro); setShowAnns(false); setShowPrefs(false); setShowToc(false); }}>
-              <Compass size={14} style={nv ? { color: COR_NIVEL[nv] } : undefined} />
-              <span className="hidden sm:inline">{nv ? NIVEIS_LEITURA[nv].nome : "Como ler"}</span>
-              {pr && <span className="hidden md:inline tabular-nums opacity-70">{pr.feitas}/{pr.total}</span>}
-            </button>
-          );
-        })()}
-        <BotaoFoco className="mx-1" onClick={() => { setShowPrefs(false); setShowAnns(false); setShowToc(false); setShowRoteiro(false); void entrarFoco(); }} />
-        {toc.length > 0 && (
-          <button className="p-2 opacity-70 hover:opacity-100" onClick={() => { setShowToc(!showToc); setShowPrefs(false); setShowAnns(false); setShowRoteiro(false); }} title="Sumário"><ListTree size={18} /></button>
-        )}
-        <button className="p-2 opacity-70 hover:opacity-100" onClick={() => { setShowPrefs(!showPrefs); setShowAnns(false); setShowToc(false); setShowRoteiro(false); }} title="Aparência"><Type size={18} /></button>
-        <button className="p-2 opacity-70 hover:opacity-100 relative" onClick={() => { setShowAnns(!showAnns); setShowPrefs(false); setShowToc(false); setShowRoteiro(false); }} title="Anotações">
-          <Highlighter size={18} />
-          {anns.length > 0 && <span className="absolute top-1 right-0.5 text-[9px] font-bold">{anns.length}</span>}
-        </button>
+        <div className="leitor-grupo hidden sm:inline-flex" title="Zoom (teclas + e −)">
+          <button className="leitor-btn" onClick={() => setZoom(-1)} disabled={zoom <= ZOOM[0]} aria-label="Diminuir"><ZoomOut size={15} /></button>
+          <button className="leitor-btn tabular-nums w-12" onClick={() => setPrefs((p) => ({ ...p, sizePt: 12 }))} title="Voltar a 100%">{zoom}%</button>
+          <button className="leitor-btn" onClick={() => setZoom(1)} disabled={zoom >= ZOOM[ZOOM.length - 1]} aria-label="Aumentar"><ZoomIn size={15} /></button>
+        </div>
+        <div className="leitor-grupo">
+          {book && (() => {
+            const nv = book.nivel_leitura ?? null;
+            const pr = nv ? progressoDoRoteiro(nv, (book.roteiro as Roteiro) ?? {}) : null;
+            return (
+              <button className="leitor-btn" aria-pressed={showRoteiro}
+                title={nv ? `Nível ${NIVEIS_LEITURA[nv].nome.toLowerCase()}${book.motivo_leitura ? ` · ${MOTIVOS_LEITURA[book.motivo_leitura].nome.toLowerCase()}` : ""} (Adler): ${pr?.feitas} de ${pr?.total} etapas` : "Motivo e nível de leitura (Adler, Como ler livros)"}
+                onClick={() => { setShowRoteiro(!showRoteiro); setShowAnns(false); setShowPrefs(false); setShowToc(false); }}>
+                <Compass size={15} style={nv ? { color: COR_NIVEL[nv] } : undefined} />
+                <span className="hidden md:inline">{nv ? NIVEIS_LEITURA[nv].nome : "Como ler"}</span>
+                {pr && <span className="hidden xl:inline tabular-nums opacity-70">{pr.feitas}/{pr.total}</span>}
+              </button>
+            );
+          })()}
+          <button className="leitor-btn" title="Modo foco: tela cheia, sem distrações (Ctrl + Shift + F)" aria-label="Modo foco"
+            onClick={() => { setShowPrefs(false); setShowAnns(false); setShowToc(false); setShowRoteiro(false); void entrarFoco(); }}>
+            <Maximize2 size={15} />
+          </button>
+          {toc.length > 0 && (
+            <button className="leitor-btn" aria-pressed={showToc} onClick={() => { setShowToc(!showToc); setShowPrefs(false); setShowAnns(false); setShowRoteiro(false); }} title="Sumário" aria-label="Sumário"><ListTree size={16} /></button>
+          )}
+          <button className="leitor-btn" aria-pressed={showPrefs} onClick={() => { setShowPrefs(!showPrefs); setShowAnns(false); setShowToc(false); setShowRoteiro(false); }} title="Aparência: tema, fonte, tamanho" aria-label="Aparência"><Type size={16} /></button>
+          <button className="leitor-btn" aria-pressed={showAnns} onClick={() => { setShowAnns(!showAnns); setShowPrefs(false); setShowToc(false); setShowRoteiro(false); }} title="Destaques e anotações" aria-label="Destaques e anotações">
+            <Highlighter size={16} />
+            {anns.length > 0 && <span className="text-[11px] tabular-nums">{anns.length}</span>}
+          </button>
+          {book && book.format !== "fisico" && (
+            <button className="leitor-btn hidden sm:inline-flex" title="Baixar o arquivo do livro" aria-label="Baixar o arquivo do livro" onClick={() => book && void saveBookFile(book)}><Download size={15} /></button>
+          )}
+        </div>
       </header>
       )}
       {book && book.status !== "lendo" && !foco && (
-        <div className="shrink-0 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 py-1.5 text-xs border-b" style={{ borderColor: tema === "escuro" ? "#2f2f2c" : "#00000014" }}>
-          <span className="opacity-70">
+        <div className="leitor-aviso-faixa">
+          <span style={{ color: "var(--l-suave)" }}>
             {book.status === "lido" ? "Livro já lido — folheando: não conta nos indicadores." : "Folheando: não conta nos indicadores nem muda a porcentagem."}
           </span>
           {book.status !== "lido" && (
-            <button className="btn text-xs py-0.5" onClick={() => void comecarALer()}>{book.status === "pausado" ? "Retomar a leitura" : "Começar a ler"}</button>
+            <button className="leitor-primario !h-7" onClick={() => void comecarALer()}>{book.status === "pausado" ? "Retomar a leitura" : "Começar a ler"}</button>
           )}
           {!book.nivel_leitura && book.status !== "lido" && (
             <button className="text-xs underline underline-offset-2 opacity-80 hover:opacity-100" onClick={() => { setShowRoteiro(true); setShowAnns(false); setShowPrefs(false); setShowToc(false); }}>
@@ -341,30 +346,38 @@ export default function Ler() {
         )}
 
         {showAnns && (
-          <aside className="absolute right-0 top-0 bottom-0 z-30 w-full sm:w-96 bg-surface text-ink border-l border-line flex flex-col shadow-xl">
-            <div className="flex items-center justify-between px-4 h-12 border-b border-line">
-              <span className="font-medium text-sm">Anotações ({anns.length})</span>
-              <button onClick={() => setShowAnns(false)}><X size={18} /></button>
+          <aside className="leitor-painel absolute right-0 top-0 bottom-0 z-30 w-full sm:w-[400px] flex flex-col shadow-2xl">
+            <div className="flex items-center justify-between pl-5 pr-2 h-14 shrink-0" style={{ borderBottom: "1px solid var(--l-linha)" }}>
+              <span className="text-sm font-semibold flex items-center gap-2"><Highlighter size={15} style={{ color: "var(--l-acento)" }} /> Destaques
+                <span className="font-normal tabular-nums" style={{ color: "var(--l-suave)" }}>{anns.length}</span></span>
+              <button className="leitor-btn" onClick={() => setShowAnns(false)} aria-label="Fechar"><X size={17} /></button>
             </div>
-            <div className="overflow-y-auto flex-1 p-3 space-y-3">
-              {anns.length === 0 && <p className="text-sm text-muted p-2">Selecione um trecho do texto para destacar e anotar.</p>}
+            <div className="overflow-y-auto flex-1 p-4 space-y-3">
+              {anns.length === 0 && (
+                <div className="text-center px-6 py-10 text-sm" style={{ color: "var(--l-suave)" }}>
+                  <Highlighter size={22} className="mx-auto mb-3 opacity-60" />
+                  Selecione um trecho do texto para destacar e escrever o que ele provoca em você.
+                  <div className="mt-2 text-xs" style={{ color: "var(--l-fraco)" }}>Para comentar um parágrafo inteiro, escreva direto na margem, ao lado dele.</div>
+                </div>
+              )}
               {anns.map((a) => (
-                <div key={a.id} className="rounded-lg border border-line p-3">
-                  <button className="text-left text-sm font-serif leading-relaxed border-l-[3px] pl-2.5"
+                <div key={a.id} className="rounded-2xl p-4" style={{ background: "var(--l-cartao)", border: "1px solid var(--l-linha)" }}>
+                  <button className="text-left text-[14.5px] font-serif leading-relaxed border-l-2 pl-3"
                     style={{ borderColor: HL_COLORS[a.color] ?? HL_COLORS.amarelo }}
                     onClick={() => reader.current?.goTo(a.location)}>
                     “{a.quote.length > 280 ? a.quote.slice(0, 280) + "…" : a.quote}”
                   </button>
-                  <textarea className="input mt-2 text-sm min-h-[56px]" placeholder="Sua nota…" defaultValue={a.note}
+                  <textarea className="leitor-campo mt-3 min-h-[64px] resize-none" placeholder="O que este trecho diz para você?" defaultValue={a.note}
+                    style={{ fieldSizing: "content" } as React.CSSProperties}
                     onBlur={(e) => {
                       const note = e.target.value;
                       if (note === a.note) return;
                       setAnns((all) => all.map((x) => (x.id === a.id ? { ...x, note } : x)));
                       fire(supabase().from("annotations").update({ note }).eq("id", a.id));
                     }} />
-                  <div className="flex justify-end gap-1 mt-1.5">
-                    <button className="btn btn-ghost text-xs px-2 py-1" onClick={() => toAnki(a)} title="Criar cartão no Anki"><Layers size={13} /> Anki</button>
-                    <button className="btn btn-ghost text-xs px-2 py-1 hover:text-critical"
+                  <div className="flex justify-end gap-1 mt-2">
+                    <button className="leitor-btn" onClick={() => toAnki(a)} title="Criar cartão no Anki"><Layers size={14} /> Anki</button>
+                    <button className="leitor-btn hover:!text-critical" title="Apagar o destaque" aria-label="Apagar o destaque"
                       onClick={async () => {
                         setAnns((all) => all.filter((x) => x.id !== a.id));
                         await supabase().from("notes").delete().eq("annotation_id", a.id).eq("status", "a_tratar");
@@ -380,17 +393,20 @@ export default function Ler() {
         )}
 
         {sel && (
-          <div data-barra-selecao className="absolute left-1/2 -translate-x-1/2 bottom-4 z-30 card shadow-xl p-3 w-[min(520px,calc(100%-2rem))] text-ink">
-            <p className="text-xs text-muted line-clamp-2 font-serif">“{sel.quote}”</p>
-            <div className="flex gap-2 mt-2 items-center">
-              {Object.entries(HL_COLORS).map(([k, c]) => (
-                <button key={k} title={k} onClick={() => setSelColor(k)}
-                  className={`w-6 h-6 rounded-full shrink-0 ${selColor === k ? "ring-2 ring-offset-2 ring-accent" : ""}`} style={{ background: c }} />
-              ))}
-              <input className="input text-sm py-1.5" placeholder="Nota (opcional)" value={selNote} onChange={(e) => setSelNote(e.target.value)}
+          <div data-barra-selecao className="leitor-cartao absolute left-1/2 -translate-x-1/2 bottom-5 z-30 p-3.5 w-[min(560px,calc(100%-2rem))]">
+            <p className="text-[13px] line-clamp-2 font-serif italic border-l-2 pl-3" style={{ borderColor: HL_COLORS[selColor], color: "var(--l-suave)" }}>“{sel.quote}”</p>
+            <div className="flex gap-2 mt-3 items-center">
+              <div className="flex gap-1.5 shrink-0">
+                {Object.entries(HL_COLORS).map(([k, c]) => (
+                  <button key={k} title={k} aria-label={`Destacar em ${k}`} aria-pressed={selColor === k} onClick={() => setSelColor(k)}
+                    className="w-6 h-6 rounded-full shrink-0 transition-transform hover:scale-110"
+                    style={{ background: c, boxShadow: selColor === k ? `0 0 0 2px var(--l-bg), 0 0 0 4px ${c}` : undefined }} />
+                ))}
+              </div>
+              <input className="leitor-campo" placeholder="Escreva o que pensou (opcional)" value={selNote} onChange={(e) => setSelNote(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && saveHighlight()} />
-              <button className="btn btn-primary py-1.5" onClick={saveHighlight}>Salvar</button>
-              <button className="btn btn-ghost px-2 py-1.5" onClick={() => setSel(null)}><X size={15} /></button>
+              <button className="leitor-primario" onClick={saveHighlight}>Destacar</button>
+              <button className="leitor-btn" onClick={() => setSel(null)} aria-label="Cancelar"><X size={16} /></button>
             </div>
           </div>
         )}
@@ -405,13 +421,11 @@ export default function Ler() {
         {!sel && <NotaLivroBalao nota={notaLivro} onFechar={() => setNotaLivroEstado(null)} />}
       </div>
 
-      <footer className={`shrink-0 flex items-center gap-2 px-3 h-9 text-xs transition-opacity ${foco ? "opacity-30 hover:opacity-100" : "opacity-80"}`}>
-        <button className="p-1" onClick={() => reader.current?.prev()}><ChevronLeft size={16} /></button>
-        <div className="flex-1 h-1 rounded-full overflow-hidden" style={{ background: tema === "escuro" ? "#2f2f2c" : "#00000012" }}>
-          <div className="h-full rounded-full opacity-90" style={{ width: `${progress * 100}%`, background: "var(--area-leitura)" }} />
-        </div>
+      <footer className={`leitor-rodape transition-opacity ${foco ? "opacity-30 hover:opacity-100" : ""}`}>
+        <button className="leitor-btn !min-w-7 !h-7" onClick={() => reader.current?.prev()} aria-label="Página anterior"><ChevronLeft size={16} /></button>
+        <div className="leitor-progresso" title={`${Math.round(progress * 100)}% do livro`}><span style={{ width: `${progress * 100}%` }} /></div>
         {faltamCap !== null && <span className="whitespace-nowrap tabular-nums" title="Páginas que faltam até o próximo capítulo">{textoFaltamNoCapitulo(faltamCap)}</span>}
-        <button className="p-1" onClick={() => reader.current?.next()}><ChevronRight size={16} /></button>
+        <button className="leitor-btn !min-w-7 !h-7" onClick={() => reader.current?.next()} aria-label="Próxima página"><ChevronRight size={16} /></button>
         {foco && (
           <>
             <span className="hidden sm:flex items-center gap-3 tabular-nums font-mono ml-1" title="Esta sessão de leitura">
