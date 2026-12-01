@@ -657,3 +657,39 @@ button.termo-ref { font: inherit; color: inherit; padding: 0; background: none; 
 .verbete strong { font-weight: 600; }
 .verbete table { font-size: 12.5px; border-collapse: collapse; width: 100%; }
 .verbete th, .verbete td { border-bottom: 1px solid var(--border); padding: 3px 6px 3px 0; text-align: left; vertical-align: top; }
+
+/* Margem do leitor: cada parágrafo numa linha — o texto e, ao lado, a célula para escrever (como a escaleta) */
+.reading-page[data-margem] .margem-linha {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(13rem, 19rem); column-gap: 1.6rem;
+}
+.reading-page[data-margem] .margem-col {
+  border-left: 1px solid color-mix(in srgb, currentColor 13%, transparent);
+  padding: .55rem 0 .55rem 1rem;
+  font-family: var(--font-sans), system-ui, sans-serif; font-size: max(12.5px, .74em); line-height: 1.45;
+  text-align: left; hyphens: manual;
+}
+/* uma linha fina entre as células da margem, como nas linhas da escaleta */
+.reading-page[data-margem] .margem-linha + .margem-linha .margem-col { border-top: 1px solid color-mix(in srgb, currentColor 7%, transparent); }
+/* a célula inteira é a área de escrever: da altura do parágrafo ao lado (clicar em qualquer ponto já escreve) */
+.reading-page[data-margem] .margem-col { cursor: text; display: flex; flex-direction: column; }
+.margem-nota { flex: 1; display: flex; flex-direction: column; }
+.margem-nota textarea {
+  display: block; width: 100%; flex: 1; min-height: 2.4em; resize: none; outline: none; border: 0; cursor: text;
+  background: transparent; color: inherit; font: inherit; padding: .2rem .35rem; margin: -.2rem -.35rem; border-radius: 6px;
+  transition: background-color .15s ease;
+}
+.margem-nota textarea::placeholder { color: transparent; transition: color .15s ease; }
+.margem-linha:hover .margem-nota textarea::placeholder, .margem-nota textarea:focus::placeholder { color: color-mix(in srgb, currentColor 38%, transparent); }
+.margem-nota textarea:hover { background: color-mix(in srgb, currentColor 3%, transparent); }
+.margem-nota textarea:focus { background: color-mix(in srgb, currentColor 5%, transparent); }
+.margem-estado { position: absolute; right: 0; bottom: -1.05rem; font-size: 10.5px; opacity: .5; }
+/* celular: a margem vai para baixo do parágrafo */
+@media (max-width: 767px) {
+  .reading-page[data-margem] .margem-linha { grid-template-columns: minmax(0, 1fr); }
+  .reading-page[data-margem] .margem-col { border-left: 0; padding: .1rem 0 .6rem .8rem; border-left: 2px solid color-mix(in srgb, currentColor 12%, transparent); }
+  .reading-page[data-margem] .margem-linha + .margem-linha .margem-col { border-top: 0; }
+  .reading-page[data-margem] .margem-col:empty { display: none; }
+  /* sem mouse: o convite fica sempre à vista, discreto, e a célula vazia é baixa */
+  .margem-nota textarea { min-height: 1.7em; }
+  .margem-nota textarea::placeholder { color: color-mix(in srgb, currentColor 30%, transparent); }
+}

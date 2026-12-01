@@ -316,7 +316,7 @@ export default function Ler() {
           ) : (
             <TextReader ref={reader} data={blob} format={book.format as "txt" | "md"} startAt={book.last_location} prefs={view} annotations={anns} onCapitulo={setFaltamCap} onNotaHover={setNotaHover} onNotaLivro={setNotaLivro}
               onTurn={onTurn} onLocation={onLocation} onSelect={setSel} onWordCount={onWordCount}
-              onAnnotationClick={() => setShowAnns(true)} onToc={setToc} onView={(w, last) => tracker.current?.see(w, last)} />
+              onAnnotationClick={() => setShowAnns(true)} onToc={setToc} onView={(w, last) => tracker.current?.see(w, last)}  margem={{ book_id: book.id }} />
           )
         )}
         {!blob && <div className="p-10 opacity-60 text-sm">Baixando o livro…</div>}
