@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
       { source: "/notas/atomicas", destination: "/notas", permanent: true },
       { source: "/notas/literarias", has: [{ type: "query", key: "livro", value: "(?<livro>[0-9a-f-]+)" }], destination: "/notas/livros/:livro", permanent: true },
       { source: "/notas/literarias", destination: "/notas/livros", permanent: true },
+      // as anotações das aulas saíram das Notas e foram para os Estudos
+      { source: "/notas/aulas", destination: "/estudos/anotacoes", permanent: true },
     ];
   },
 };

@@ -6,6 +6,8 @@ import { Empty, Page } from "@/components/page";
 import { NotasTabs } from "@/components/notas-tabs";
 import { CartaoMini } from "@/components/fichario/cartao";
 import { EditorDeCartao, type LivroFonte } from "@/components/fichario/editor";
+import { ProcessoDeCriacao, type NovoCartao } from "@/components/fichario/processo";
+import { todas } from "@/lib/supabase/todas";
 import { supabase } from "@/lib/supabase/client";
 import { baixarArquivo } from "@/lib/baixar";
 import { bookName } from "@/lib/folders";
@@ -30,6 +32,9 @@ export default function Fichario() {
   // celular: a caixa ou o cartão aberto (com botão de voltar)
   const [naNota, setNaNota] = useState(false);
   const [importando, setImportando] = useState<string | null>(null);
+  // o processo de criação (uma pergunta por vez) aberto no lugar do cartão
+  const [criando, setCriando] = useState(false);
+  const [todosLivros, setTodosLivros] = useState<LivroFonte[]>([]);
   const arquivos = useRef<HTMLInputElement>(null);
 
   // o cartão pedido no endereço (?id=), ou o primeiro da caixa
@@ -61,7 +66,26 @@ export default function Fichario() {
     return cartoes.reduce((a, c) => a + new Set(wikilinks(c.content).map((l) => l.toLowerCase()).filter((l) => titulos.has(l))).size, 0);
   }, [cartoes]);
 
-  const abrir = useCallback((id: string) => { setAtualId(id); setNaNota(true); setVista("cartao"); }, []);
+  const abrir = useCallback((id: string) => { setCriando(false); setAtualId(id); setNaNota(true); setVista("cartao"); }, []);
+
+  /** abre o processo de criação (os livros para a fonte vêm na primeira vez) */
+  function comecar() {
+    setCriando(true);
+    setNaNota(true);
+    setVista("cartao");
+    if (!todosLivros.length) {
+      void todas<LivroFonte>((de, ate) => supabase().from("books").select("id,title,author").order("author").order("title").order("id").range(de, ate)).then(setTodosLivros);
+    }
+  }
+
+  async function guardarNovo(dados: NovoCartao) {
+    const c = await criar(dados);
+    if (c.book_id) {
+      const b = todosLivros.find((x) => x.id === c.book_id);
+      if (b) setLivros((m) => new Map(m).set(b.id, b));
+    }
+    abrir(c.id);
+  }
 
   async function novo(extra: Parameters<typeof criar>[0] = {}) {
     const c = await criar(extra);
@@ -132,7 +156,7 @@ export default function Fichario() {
       poucas linhas explicando como você explicaria a um amigo, e de onde veio. No próximo livro, ligue cada cartão novo a um destes.
       <div className="mt-4 flex flex-wrap justify-center gap-2">
         <Link className="btn btn-primary" href="/notas/livros">Processar um livro</Link>
-        <button className="btn" onClick={() => novo()}><Plus size={15} /> Cartão em branco</button>
+        <button className="btn" onClick={comecar}><Plus size={15} /> Criar um cartão</button>
       </div>
     </Empty>
   );
@@ -145,6 +169,7 @@ export default function Fichario() {
       ajuda={<>
         <p>O seu Zettelkasten, em cartões. Cada cartão guarda <b>uma</b> ideia, escrita com as suas palavras, para ser entendida daqui a anos sem o livro na mão.</p>
         <p className="mt-2">O número diz onde o cartão mora na caixa: um tema novo ganha o próximo número (1, 2, 3…); um cartão que continua outro fica logo atrás dele (1 → 1a, 1b; 1a → 1a1). Ligue cartões com “Ligar a…” e diga sempre <i>por que</i> eles se ligam.</p>
+        <p className="mt-2">“Criar cartão” leva você por um processo de seis perguntas — de onde veio, com as suas palavras, por que importa, em uma frase, onde mora — e no fim monta o cartão.</p>
         <p className="mt-2">Revisar aqui não é decorar: é abrir um cartão antigo e perguntar com qual outro ele conversa.</p>
       </>}
       actions={<>
@@ -154,15 +179,19 @@ export default function Fichario() {
         </div>
         <button className="btn btn-ghost px-2" title="Importar arquivos .md" aria-label="Importar arquivos .md" onClick={() => arquivos.current?.click()}><Upload size={15} /></button>
         <button className="btn btn-ghost px-2" title="Exportar para o Obsidian (.zip)" aria-label="Exportar" onClick={exportar} disabled={!cartoes.length}><Download size={15} /></button>
-        <button className="btn btn-primary" onClick={() => novo()}><Plus size={15} /> Novo cartão</button>
+        <button className="btn btn-primary" onClick={comecar}><Plus size={15} /> Criar cartão</button>
         <input ref={arquivos} type="file" multiple accept=".md,.markdown,.txt" hidden onChange={(e) => { if (e.target.files) void importar(e.target.files); e.target.value = ""; }} />
       </>}
     >
       {importando && <p className="text-sm text-muted mb-3">{importando}</p>}
-      {!pronto ? null : cartoes.length === 0 ? convite : (
+      {!pronto ? null : criando && cartoes.length === 0 ? (
+        <div className="max-w-[680px]">
+          <ProcessoDeCriacao chave="fichario-novo" livros={todosLivros} cartoes={cartoes} letra={letra} onGuardar={guardarNovo} onCancelar={() => setCriando(false)} />
+        </div>
+      ) : cartoes.length === 0 ? convite : (
         <div className="grade-indice">
           {/* a caixa: os cartões em ordem de número, recuados como ficam atrás um do outro */}
-          <aside className={`card p-2 h-fit lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:flex lg:flex-col ${naNota && vista === "cartao" ? "hidden lg:flex" : ""}`}>
+          <aside className={`card p-2 h-fit lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:flex lg:flex-col ${(naNota && vista === "cartao") || criando ? "hidden lg:flex" : ""}`}>
             <div className="flex items-center gap-1.5 p-1">
               <div className="relative flex-1">
                 <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
@@ -187,7 +216,12 @@ export default function Fichario() {
           </aside>
 
           <div className="min-w-0">
-            {vista === "caixa" ? (
+            {criando ? (
+              <div className="max-w-[680px]">
+                <ProcessoDeCriacao chave="fichario-novo" livros={todosLivros} cartoes={cartoes} letra={letra} onGuardar={guardarNovo}
+                  onCancelar={() => { setCriando(false); setNaNota(false); }} />
+              </div>
+            ) : vista === "caixa" ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                 {visiveis.map((c) => <CartaoMini key={c.id} cartao={c} letra={letra} ativo={c.id === atualId} onClick={() => abrir(c.id)} />)}
               </div>

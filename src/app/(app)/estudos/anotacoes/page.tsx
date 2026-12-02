@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { BookOpen, Download, GraduationCap, Search, X } from "lucide-react";
 import { Empty, Page } from "@/components/page";
-import { NotasTabs } from "@/components/notas-tabs";
+import { EstudosTabs } from "@/components/estudos-tabs";
 import { supabase } from "@/lib/supabase/client";
 import { baixarArquivo } from "@/lib/baixar";
 import { todas } from "@/lib/supabase/todas";
@@ -87,7 +87,7 @@ export default function AnotacoesDasAulas() {
   }, [grupos, vista]);
 
   return (
-    <Page tabs={<NotasTabs />} title="Notas"
+    <Page tabs={<EstudosTabs />} title="Estudos"
       subtitle={total ? `${total} ${total === 1 ? "aula anotada" : "aulas anotadas"} em ${cursos} ${cursos === 1 ? "curso" : "cursos"}${ultima ? ` · última em ${quando(ultima)}` : ""}` : undefined}
       ajuda="Você escreve as anotações ao lado da aula, em Estudos: abra a aula e toque no caderno (canto superior direito). Todas aparecem aqui, por curso ou pelas mais recentes."
       actions={total ? <button className="btn" onClick={baixarTudo}><Download size={15} /> Baixar (.md)</button> : undefined}>

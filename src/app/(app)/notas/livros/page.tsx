@@ -11,12 +11,13 @@ import { bookName, cddCompare, folderLabel } from "@/lib/folders";
 import type { Folder as F } from "@/lib/types";
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
-type Conta = { marcas: number; pendentes: number; cartoes: number };
-const ZERO: Conta = { marcas: 0, pendentes: 0, cartoes: 0 };
+type Conta = { marcas: number; pendentes: number; cartoes: number; sinteses: number };
+const ZERO: Conta = { marcas: 0, pendentes: 0, cartoes: 0, sinteses: 0 };
 
 /**
  * Livros: de onde saem os cartões. As pastas são as MESMAS da Biblioteca. Cada livro mostra quantas marcas
- * (destaques, margens, trechos anotados à mão) ainda esperam ser processadas e quantos cartões já saíram dele;
+ * (destaques e trechos anotados à mão) ainda esperam ser processadas e quantos cartões já saíram dele — as sínteses
+ * de parágrafo (margem do leitor) aparecem à parte e não contam como marcas;
  * um clique abre a mesa de processar o livro.
  */
 export default function Livros() {
@@ -41,7 +42,7 @@ export default function Livros() {
     const m = new Map<string, Conta>();
     const de = (id: string) => { let c = m.get(id); if (!c) m.set(id, (c = { ...ZERO })); return c; };
     for (const n of lit) { const c = de(n.book_id); c.marcas++; if (n.status !== "concluida") c.pendentes++; }
-    for (const n of mar) { const c = de(n.book_id); c.marcas++; if (!n.processada) c.pendentes++; }
+    for (const n of mar) de(n.book_id).sinteses++;
     for (const n of car) de(n.book_id).cartoes++;
     setFolders(((f.data as F[]) ?? []).sort(cddCompare));
     setBooks(b);
@@ -64,7 +65,7 @@ export default function Livros() {
   }, [children]);
 
   const conta = (id: string) => contas.get(id) ?? ZERO;
-  const ativo = (id: string) => { const c = conta(id); return c.marcas + c.cartoes > 0; };
+  const ativo = (id: string) => { const c = conta(id); return c.marcas + c.cartoes + c.sinteses > 0; };
   const pendentesEm = useCallback((fid: string) => {
     const ids = descendants(fid);
     return books.filter((b) => b.folder_id && ids.has(b.folder_id)).reduce((a, b) => a + (contas.get(b.id)?.pendentes ?? 0), 0);
@@ -79,7 +80,7 @@ export default function Livros() {
   }, [books, sel, descendants, contas]);
   const comMarcas = shelf.filter((b) => ativo(b.id));
   const outros = shelf.filter((b) => !ativo(b.id));
-  const total = useMemo(() => [...contas.values()].reduce((a, c) => ({ marcas: a.marcas + c.marcas, pendentes: a.pendentes + c.pendentes, cartoes: a.cartoes + c.cartoes }), { ...ZERO }), [contas]);
+  const total = useMemo(() => [...contas.values()].reduce((a, c) => ({ marcas: a.marcas + c.marcas, pendentes: a.pendentes + c.pendentes, cartoes: a.cartoes + c.cartoes, sinteses: a.sinteses + c.sinteses }), { ...ZERO }), [contas]);
 
   const folderOf = (fid: string | null) => (fid ? folders.find((f) => f.id === fid) : undefined);
   const pastaSel = sel !== "todos" && sel !== "sem-pasta" ? folderOf(sel) : undefined;
@@ -134,6 +135,7 @@ export default function Livros() {
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--area-leitura)]" />{plural(c.pendentes, "por processar", "por processar")}
           </span>
         )}
+        {c.sinteses > 0 && <span className="hidden sm:inline text-xs text-faint shrink-0" title="sínteses de parágrafo (a margem do leitor)">{plural(c.sinteses, "síntese", "sínteses")}</span>}
         <span className="text-xs text-muted shrink-0 sm:min-w-[5.5rem] text-right">{c.cartoes ? plural(c.cartoes, "cartão", "cartões") : ""}</span>
       </Link>
     );
@@ -141,11 +143,12 @@ export default function Livros() {
 
   return (
     <Page tabs={<NotasTabs />} title="Livros"
-      subtitle={!pronto || !total.marcas && !total.cartoes ? undefined
+      subtitle={!pronto || !total.marcas && !total.cartoes && !total.sinteses ? undefined
         : `${plural(total.pendentes, "marca", "marcas")} por processar · ${plural(total.cartoes, "cartão", "cartões")} no fichário`}
       ajuda={<>
-        <p>Enquanto lê, só marque: destaque no leitor, escreva na margem, ou (no livro físico) faça um asterisco. Não pare a leitura.</p>
-        <p className="mt-2">Depois, com calma, abra o livro aqui e processe as marcas: cada uma vira um cartão com as suas palavras, ou fica de lado. A maioria fica de lado — e tudo bem.</p>
+        <p>Enquanto lê, só marque: destaque no leitor, ou (no livro físico) faça um asterisco. Não pare a leitura.</p>
+        <p className="mt-2">Depois, com calma, abra o livro aqui e processe as marcas: cada uma vira um cartão (passo a passo, uma pergunta por vez), ou fica de lado. A maioria fica de lado — e tudo bem.</p>
+        <p className="mt-2">As sínteses de parágrafo que você escreve na margem do leitor não contam como marcas: ficam guardadas no livro, e a que amadurecer vira cartão.</p>
         <p className="mt-2">As pastas são as da Biblioteca.</p>
       </>}>
       <div className="grade-indice">
@@ -176,7 +179,7 @@ export default function Livros() {
                 <div className="card divide-y divide-line">{comMarcas.map(linha)}</div>
               ) : (
                 <Empty>
-                  Nenhuma marca ainda{sel === "todos" ? "" : " nesta pasta"}. Destaque trechos ou escreva na margem do leitor — ou abra um livro
+                  Nenhuma marca ainda{sel === "todos" ? "" : " nesta pasta"}. Destaque trechos no leitor — ou abra um livro
                   abaixo (inclusive os físicos) e escreva os cartões direto, de memória ou a partir das suas marcas no papel.
                 </Empty>
               )}
