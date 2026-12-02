@@ -3,7 +3,7 @@ import { BookMarked, GalleryVerticalEnd, GraduationCap, NotebookText } from "luc
 import { TabNav } from "./tab-nav";
 
 /**
- * Abas das Notas: Fichário (os cartões) · Livros (as marcas de cada livro, para processar) · Aulas (anotações dos Estudos) · Diário (Lectio).
+ * Abas das Notas: Fichário (os cartões) · Livros e Aulas (as fontes: marcas a processar, com o mesmo sistema) · Diário (Lectio).
  * As margens são sempre as do TabNav (as abas ficam no mesmo pixel em todas): o className fica no tipo
  * só para não quebrar quem ainda o passa, e é ignorado.
  */

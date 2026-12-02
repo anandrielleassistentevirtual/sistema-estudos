@@ -20,7 +20,9 @@ Anki via AnkiConnect.
 | `/fila` | Fila de leitura ordenável |
 | `/ler/[id]` | Leitor (EPUB/TXT/MD): temas, fonte, destaques, notas, ppm ao vivo |
 | `/notas` | Fichário (Zettelkasten em cartões 4x6): uma ideia por cartão, numeração 1 · 1a · 1b, `[[ligações]]`, roteiro de criação, exportação para o Obsidian |
-| `/notas/livros` | As marcas de cada livro (destaques, margens, trechos) e a mesa de processar: cada marca vira cartão ou fica de lado |
+| `/notas/livros` | As marcas de cada livro (destaques e trechos) e a mesa de processar: cada marca vira cartão — por um processo de seis perguntas — ou fica de lado; as sínteses de parágrafo ficam à parte |
+| `/notas/aulas` | O mesmo sistema para as aulas: os trechos marcados na aula (botão Marcar), as sínteses e as anotações livres, e a mesa de processar cada aula |
+| `/estudos/anotacoes` | As anotações livres de todas as aulas, por curso ou pelas mais recentes |
 | `/estudos` | Transcrições de aulas por professor → curso |
 | `/idiomas` | Lições texto + áudio: +1 por frase, meta de leituras, sincronização |
 | `/idiomas/playlist` | Playlist de áudios em loop; cada áudio completo conta uma escuta |

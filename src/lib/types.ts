@@ -58,6 +58,8 @@ export interface Note {
   created_at: string;
   updated_at: string;
   book_id?: string | null;
+  /** marca ou cartão que veio de uma aula (a transcrição dos Estudos) */
+  aula_id?: string | null;
   annotation_id?: string | null;
   status?: NoteStatus | null;
   quote?: string;

@@ -2,9 +2,8 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Check, ChevronLeft, ChevronRight, CircleCheck, Download, ListChecks, ListTree, Maximize2, NotebookPen, Pencil, Quote, Type, X, ZoomIn, ZoomOut,
-} from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleCheck, Download, Highlighter, ListChecks, ListTree, Maximize2, NotebookPen, Pencil, Quote, Type, X, ZoomIn, ZoomOut } from "lucide-react";
+import { marcaDaAula } from "@/lib/zettel";
 import { TextReader } from "@/components/reader/text-reader";
 import { TarefasDaAula } from "@/components/tarefas-da-aula";
 import { DicaNaoPerturbe, SairDoFoco, useModoFoco } from "@/components/reader/modo-foco";
@@ -190,6 +189,15 @@ export default function AulaAberta() {
     if (t.category === "Estudos" && t.noteId === id) void comecarAEstudar(true);
   }, [aula?.situacao, timer.running, timer.phase, timer.lastSaved, id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Marca o trecho selecionado: vira uma marca da aula, à espera de ser processada em Notas › Aulas (como o destaque do livro). */
+  async function marcarTrecho() {
+    if (!sel || !aula) return;
+    const { error } = await marcaDaAula({ aulaId: aula.id, quote: sel.quote.replace(/\s+/g, " ").trim(), location: sel.location });
+    setSel(null);
+    window.getSelection()?.removeAllRanges();
+    setAviso(error ? "Não foi possível marcar o trecho." : "Trecho marcado. Ele espera por você em Notas › Aulas.");
+  }
+
   /** Leva o trecho selecionado para as anotações, como citação. */
   function citar() {
     if (!sel || !aula) return;
@@ -349,7 +357,8 @@ export default function AulaAberta() {
               <p className="text-[13px] line-clamp-2 font-serif italic border-l-2 pl-3" style={{ borderColor: "var(--l-acento)", color: "var(--l-suave)" }}>“{sel.quote}”</p>
               <div className="flex gap-2 mt-3 justify-end">
                 <button className="leitor-btn" onClick={() => setSel(null)} aria-label="Cancelar"><X size={16} /></button>
-                <button className="leitor-primario" onClick={citar}><Quote size={14} /> Levar para as anotações</button>
+                <button className="leitor-btn" onClick={citar} title="Copiar o trecho para as suas anotações desta aula"><Quote size={14} /> Anotações</button>
+                <button className="leitor-primario" onClick={() => void marcarTrecho()} title="Marcar o trecho para virar cartão depois (Notas › Aulas)"><Highlighter size={14} /> Marcar</button>
               </div>
             </div>
           )}

@@ -11,16 +11,17 @@ import { Cartao } from "./cartao";
 import { TINTAS, compararNumero, proximoFilho, proximoTema, type Letra } from "@/lib/fichario";
 import { countWords, wikilinks } from "@/lib/text";
 import { locationLabel } from "@/lib/zettel";
-import { bookName } from "@/lib/folders";
 import type { Book, Note } from "@/lib/types";
 
 type Patch = Partial<Pick<Note, "title" | "content" | "quote" | "numero" | "tinta" | "location">>;
 export type LivroFonte = Pick<Book, "id" | "title" | "author">;
+/** de onde veio o cartão, para o rodapé: o livro ou a aula, e o endereço da mesa dela */
+export type Fonte = { rotulo: string; href?: string };
 
-export function EditorDeCartao({ cartao, cartoes, livro, letra, salvando, onPatch, onRenomear, onApagar, onAbrir, onContinuar, onCriarComTitulo, linkDoLivro = true }: {
+export function EditorDeCartao({ cartao, cartoes, fonte: origem, letra, salvando, onPatch, onRenomear, onApagar, onAbrir, onContinuar, onCriarComTitulo }: {
   cartao: Note;
   cartoes: Note[];
-  livro?: LivroFonte | null;
+  fonte?: Fonte | null;
   letra: Letra;
   salvando?: boolean;
   onPatch: (p: Patch) => void;
@@ -31,8 +32,6 @@ export function EditorDeCartao({ cartao, cartoes, livro, letra, salvando, onPatc
   onContinuar: (numero: string) => void;
   /** uma ligação [[…]] para um cartão que ainda não existe: criá-lo */
   onCriarComTitulo: (titulo: string) => void;
-  /** o rodapé leva para a mesa do livro (não precisa quando já se está nela) */
-  linkDoLivro?: boolean;
 }) {
   const textoRef = useRef<HTMLTextAreaElement>(null);
   const [cheio, setCheio] = useState(false);
@@ -95,9 +94,9 @@ export function EditorDeCartao({ cartao, cartoes, livro, letra, salvando, onPatc
 
   const loc = cartao.location ?? "";
   const pagEditavel = !loc.startsWith("p:") && !loc.startsWith("epubcfi");
-  const fonte = livro ? (
+  const fonte = origem ? (
     <>
-      {linkDoLivro ? <Link href={`/notas/livros/${livro.id}`} className="truncate hover:underline">{bookName(livro)}</Link> : <span className="truncate">{bookName(livro)}</span>}
+      {origem.href ? <Link href={origem.href} className="truncate hover:underline">{origem.rotulo}</Link> : <span className="truncate">{origem.rotulo}</span>}
       {pagEditavel ? (
         <label className="shrink-0 flex items-center gap-1">p.
           <input className="cartao-pagina" value={loc.replace(/^p\.\s*/i, "")} placeholder="—" aria-label="Página"
@@ -121,7 +120,7 @@ export function EditorDeCartao({ cartao, cartoes, livro, letra, salvando, onPatc
       {aviso && <p className="text-sm text-critical">{aviso}</p>}
 
       {roteiro ? (
-        <Roteiro cartao={cartao} ligado={saem.some((x) => x.c)} haOutros={cartoes.length > 1}
+        <Roteiro cartao={cartao} temFonte={!!origem} ligado={saem.some((x) => x.c)} haOutros={cartoes.length > 1}
           onModelo={usarModelo} onFechar={() => mostrarRoteiro(false)} />
       ) : null}
 
@@ -232,8 +231,8 @@ const textoProprio = (t: string) => t.split("\n").filter((l) => !/^\s*→/.test(
  * O roteiro do cartão (Ahrens): as cinco coisas que fazem uma nota permanente. Cada etapa se marca sozinha
  * quando o cartão já a cumpre; é um guia, não uma trava — o cartão se guarda do jeito que estiver.
  */
-function Roteiro({ cartao, ligado, haOutros, onModelo, onFechar }: {
-  cartao: Note; ligado: boolean; haOutros: boolean; onModelo: () => void; onFechar: () => void;
+function Roteiro({ cartao, temFonte, ligado, haOutros, onModelo, onFechar }: {
+  cartao: Note; temFonte: boolean; ligado: boolean; haOutros: boolean; onModelo: () => void; onFechar: () => void;
 }) {
   const proprio = textoProprio(cartao.content);
   // com o modelo, conta a resposta da linha "Por que importa:"; sem ele, uma explicação do porquê no texto
@@ -248,7 +247,7 @@ function Roteiro({ cartao, ligado, haOutros, onModelo, onFechar }: {
     { feito: ligado, nome: "Ligado, com o porquê", opcional: !haOutros,
       dica: haOutros ? "Com qual cartão isto conversa, contradiz ou completa? Use “Ligar a…” e escreva o porquê depois do travessão."
         : "Quando houver outros cartões, ligue este a eles. O primeiro cartão é o único que nasce sozinho." },
-    { feito: !!cartao.book_id || !!cartao.quote?.trim(), nome: "De onde veio", opcional: true,
+    { feito: temFonte || !!cartao.quote?.trim(), nome: "De onde veio", opcional: true,
       dica: "O livro e a página (no rodapé), para achar o trecho de novo. Uma ideia sua não precisa de fonte." },
   ];
   const feitos = passos.filter((p) => p.feito).length;
