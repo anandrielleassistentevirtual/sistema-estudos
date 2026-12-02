@@ -174,7 +174,7 @@ export default function Fichario() {
       </>}
       actions={<>
         <div className="seg" role="group" aria-label="Letra dos cartões">
-          <button type="button" aria-pressed={letra === "manuscrita"} onClick={() => setLetra("manuscrita")} title="Letra manuscrita" className="px-2.5" style={{ fontFamily: "var(--font-mao)", fontSize: 17 }}>Aa</button>
+          <button type="button" aria-pressed={letra === "sistema"} onClick={() => setLetra("sistema")} title="Letra do sistema (Apple)" className="px-2.5 font-sans">Aa</button>
           <button type="button" aria-pressed={letra === "livro"} onClick={() => setLetra("livro")} title="Letra de livro" className="px-2.5 font-serif">Aa</button>
         </div>
         <button className="btn btn-ghost px-2" title="Importar arquivos .md" aria-label="Importar arquivos .md" onClick={() => arquivos.current?.click()}><Upload size={15} /></button>

@@ -78,12 +78,12 @@ export const TINTAS = [
 ] as const;
 export type Tinta = (typeof TINTAS)[number]["id"];
 
-export type Letra = "manuscrita" | "livro";
+export type Letra = "sistema" | "livro";
 const CHAVE_LETRA = "fichario-letra";
 
-/** A letra dos cartões (manuscrita ou de livro), lembrada neste aparelho e igual em todas as telas abertas. */
+/** A letra dos cartões (a do sistema, da Apple, ou a de livro), lembrada neste aparelho e igual em todas as telas abertas. */
 export function useLetra(): [Letra, (l: Letra) => void] {
-  const [letraAtual, setLetra] = useState<Letra>("manuscrita");
+  const [letraAtual, setLetra] = useState<Letra>("sistema");
   useEffect(() => {
     try { if (localStorage.getItem(CHAVE_LETRA) === "livro") setLetra("livro"); } catch {}
     const f = (e: Event) => setLetra((e as CustomEvent<Letra>).detail);

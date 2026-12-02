@@ -164,7 +164,7 @@ export function ProcessoDeCriacao({ chave, inicio = {}, livroFixo, livros = [], 
           {semTrecho ? <><Eye size={12} /> Mostrar</> : <><EyeOff size={12} /> Esconder e escrever de memória</>}
         </button>
       </div>
-      {!semTrecho && <blockquote className="font-serif text-[0.98rem] leading-relaxed border-l-[3px] border-[var(--ama-3)] pl-3 text-muted">“{r.quote.trim()}”</blockquote>}
+      {!semTrecho && <blockquote className="italic text-[0.95rem] leading-relaxed border-l-[3px] border-[var(--ama-3)] pl-3 text-muted">“{r.quote.trim()}”</blockquote>}
     </div>
   ) : null;
 
@@ -190,7 +190,7 @@ export function ProcessoDeCriacao({ chave, inicio = {}, livroFixo, livros = [], 
         ))}
       </ol>
 
-      <h2 className="font-serif text-[1.45rem] leading-snug mb-1.5">{
+      <h2 className="text-[1.35rem] font-semibold tracking-[-0.02em] leading-snug mb-1.5">{
         ["De onde veio esta ideia?", "O que você entendeu?", "Por que isso importa?", "Diga em uma frase.", "Onde ela mora na sua caixa?", "O seu cartão."][r.passo]
       }</h2>
 
@@ -220,7 +220,7 @@ export function ProcessoDeCriacao({ chave, inicio = {}, livroFixo, livros = [], 
                   ) : <p className="text-sm py-2">{locationLabel(r.pagina)}</p>}
                 </label>
                 <label className="space-y-1"><span className="label">O trecho exato <span className="text-faint">(opcional)</span></span>
-                  <textarea className="input font-serif min-h-[84px]" value={r.quote} onChange={(e) => set({ quote: e.target.value })}
+                  <textarea className="input min-h-[84px]" value={r.quote} onChange={(e) => set({ quote: e.target.value })}
                     placeholder="Copie só se as palavras do autor importam. Senão, deixe em branco." style={{ fieldSizing: "content" } as React.CSSProperties} />
                 </label>
               </div>

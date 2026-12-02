@@ -1,13 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Caveat, Inter, Literata, Tinos } from "next/font/google";
+import { Inter, Literata, Tinos } from "next/font/google";
 import "./globals.css";
 
 // fontes servidas pelo próprio site (sem esperar o Google Fonts para desenhar a página)
 const inter = Inter({ subsets: ["latin"], axes: ["opsz"], variable: "--font-inter", display: "swap" });
 const literata = Literata({ subsets: ["latin"], axes: ["opsz"], style: ["normal", "italic"], variable: "--font-literata", display: "swap" });
 const tinos = Tinos({ subsets: ["latin"], weight: ["400", "700"], style: ["normal", "italic"], variable: "--font-tinos", display: "swap" });
-// a letra "manuscrita" dos cartões do Fichário
-const caveat = Caveat({ subsets: ["latin"], variable: "--font-mao", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Sistema de Estudos",
@@ -36,7 +34,7 @@ const themeScript = `try{var t=localStorage.getItem("tema");document.documentEle
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" suppressHydrationWarning className={`${inter.variable} ${literata.variable} ${tinos.variable} ${caveat.variable}`}>
+    <html lang="pt-BR" suppressHydrationWarning className={`${inter.variable} ${literata.variable} ${tinos.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

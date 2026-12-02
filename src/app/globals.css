@@ -805,7 +805,7 @@ button.termo-ref { font: inherit; color: inherit; padding: 0; background: none; 
 
 /* ───────────── Fichário: o cartão 4x6 ─────────────
    Papel de ficha pautada: o título acima da linha vermelha, o texto sobre as pautas azuis. A "tinta" é a cor
-   da caneta (sem significado, como as do Greene); a letra é manuscrita ou de livro (preferência do aparelho). */
+   da caneta (sem significado, como as do Greene); a letra é a do sistema (Apple) ou a de livro (preferência do aparelho). */
 :root {
   --papel: #fffdf6;
   --pauta: rgba(64, 118, 196, 0.17);
@@ -847,11 +847,12 @@ button.termo-ref { font: inherit; color: inherit; padding: 0; background: none; 
   border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
   border-radius: 4px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 10px 28px rgba(0, 0, 0, 0.08);
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 16px;
+  letter-spacing: -0.01em;
 }
 @media (min-width: 640px) { .cartao { aspect-ratio: 3 / 2; min-height: 0; } }
-.cartao[data-letra="manuscrita"] { --linha: 30px; font-family: var(--font-mao), "Segoe Print", "Bradley Hand", cursive; font-size: 23px; }
+.cartao[data-letra="livro"] { font-family: var(--font-serif); letter-spacing: 0; }
 .cartao:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent), 0 10px 28px rgba(0, 0, 0, 0.08); }
 
 .cartao-topo { display: flex; align-items: baseline; gap: 12px; padding-bottom: 3px; border-bottom: 1.5px solid var(--linha-vermelha); }
@@ -859,7 +860,7 @@ button.termo-ref { font: inherit; color: inherit; padding: 0; background: none; 
   background: transparent; border: 0; outline: none; color: inherit; font: inherit; padding: 0; margin: 0;
 }
 .cartao-titulo { flex: 1; min-width: 0; font-weight: 600; font-size: 1.08em; line-height: var(--linha); resize: none; field-sizing: content; }
-.cartao-numero { width: 5.5ch; flex: none; text-align: right; opacity: 0.7; line-height: var(--linha); }
+.cartao-numero { width: 5.5ch; flex: none; text-align: right; opacity: 0.6; line-height: var(--linha); font-variant-numeric: tabular-nums; }
 .cartao[data-letra="livro"] .cartao-numero { font-family: var(--font-mono); font-size: 13px; }
 .cartao-titulo::placeholder, .cartao-texto::placeholder, .cartao-citacao::placeholder { color: color-mix(in srgb, var(--tinta, currentColor) 32%, transparent); font-weight: 400; }
 
@@ -879,8 +880,8 @@ button.termo-ref { font: inherit; color: inherit; padding: 0; background: none; 
 .cartao .cartao-texto, .cartao .cartao-numero { font-size: inherit; }
 .cartao[data-letra="livro"] .cartao-numero { font-size: 13px; }
 @media (max-width: 767.98px) { .cartao[data-letra="livro"] .cartao-numero, .cartao .cartao-citacao { font-size: 16px; } }
-/* a citação é "datilografada" (como os trechos que o Greene imprime no cartão): sempre letra de livro */
-.cartao-citacao { font-family: var(--font-serif); font-style: italic; font-size: 15px; opacity: 0.85; }
+/* a citação (o trecho exato do livro): em itálico, um pouco mais apagada que o texto da pessoa */
+.cartao-citacao { font-style: italic; font-size: 15px; opacity: 0.8; }
 .cartao-rodape {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   padding-top: 6px; font-family: var(--font-sans); font-size: 11.5px; color: var(--muted); min-width: 0;
@@ -894,7 +895,6 @@ button.termo-ref { font: inherit; color: inherit; padding: 0; background: none; 
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 4px 12px rgba(0, 0, 0, 0.06);
   transition: transform 0.15s, box-shadow 0.15s;
 }
-.cartao-mini[data-letra="manuscrita"] { --linha: 20px; font-size: 16px; }
 .cartao-mini:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06), 0 10px 22px rgba(0, 0, 0, 0.1); }
 .cartao-mini[data-ativo] { outline: 2px solid var(--focus); outline-offset: 2px; }
 .cartao-mini .cartao-corpo { overflow: hidden; display: block; }
