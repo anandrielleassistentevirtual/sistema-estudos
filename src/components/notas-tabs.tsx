@@ -1,18 +1,17 @@
 "use client";
-import { Atom, BookMarked, GraduationCap, Inbox, NotebookText } from "lucide-react";
+import { BookMarked, GalleryVerticalEnd, GraduationCap, NotebookText } from "lucide-react";
 import { TabNav } from "./tab-nav";
 
 /**
- * Abas das Notas: Inbox (kanban) · Literárias (por livro) · Atômicas · Aulas (anotações dos Estudos) · Diário (Lectio).
- * As margens são sempre as do TabNav (as abas ficam no mesmo pixel nas cinco): o className fica no tipo
+ * Abas das Notas: Fichário (os cartões) · Livros (as marcas de cada livro, para processar) · Aulas (anotações dos Estudos) · Diário (Lectio).
+ * As margens são sempre as do TabNav (as abas ficam no mesmo pixel em todas): o className fica no tipo
  * só para não quebrar quem ainda o passa, e é ignorado.
  */
 export function NotasTabs(_: { className?: string }) {
   return (
     <TabNav rotulo="Notas" abas={[
-      { href: "/notas", label: "Inbox", icon: Inbox, exata: true },
-      { href: "/notas/literarias", label: "Literárias", icon: BookMarked },
-      { href: "/notas/atomicas", label: "Atômicas", icon: Atom },
+      { href: "/notas", label: "Fichário", icon: GalleryVerticalEnd, exata: true },
+      { href: "/notas/livros", label: "Livros", icon: BookMarked },
       { href: "/notas/aulas", label: "Aulas", icon: GraduationCap },
       { href: "/notas/diario", label: "Diário", icon: NotebookText },
     ]} />

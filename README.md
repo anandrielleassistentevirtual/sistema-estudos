@@ -19,7 +19,8 @@ Anki via AnkiConnect.
 | `/biblioteca` | Mapa da Ignorância: pastas aninhadas, upload, status, horas restantes |
 | `/fila` | Fila de leitura ordenável |
 | `/ler/[id]` | Leitor (EPUB/TXT/MD): temas, fonte, destaques, notas, ppm ao vivo |
-| `/notas` | Notas Markdown com `[[links]]`, backlinks, importação/exportação de vault |
+| `/notas` | Fichário (Zettelkasten em cartões 4x6): uma ideia por cartão, numeração 1 · 1a · 1b, `[[ligações]]`, roteiro de criação, exportação para o Obsidian |
+| `/notas/livros` | As marcas de cada livro (destaques, margens, trechos) e a mesa de processar: cada marca vira cartão ou fica de lado |
 | `/estudos` | Transcrições de aulas por professor → curso |
 | `/idiomas` | Lições texto + áudio: +1 por frase, meta de leituras, sincronização |
 | `/idiomas/playlist` | Playlist de áudios em loop; cada áudio completo conta uma escuta |

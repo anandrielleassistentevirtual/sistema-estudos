@@ -1,9 +1,6 @@
 import { MiniBarras } from "./mini-barras";
 import { AjudaDaTela } from "./ajuda-da-tela";
 
-/** A moldura do painel, para as telas que não usam o Page (Atômicas): a mesma largura e as mesmas margens. */
-export const CONTEINER = "mx-auto w-full max-w-[1440px] px-4 md:px-8";
-
 export function Page({
   title,
   subtitle,
