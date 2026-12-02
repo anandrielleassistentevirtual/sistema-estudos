@@ -2,6 +2,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { aoDesfazerSelecao, FONTS, HL_COLORS, ReaderHandle, ReaderProps, themeColors, TocItem } from "./types";
 import { paginar } from "./paginar";
 import { chamadasTxt, extrairNotas, prepararMd } from "./notas-do-livro";
@@ -262,7 +263,7 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
   }
 
   return (
-    <div ref={box} className="leitor leitor-folha w-full h-full overflow-y-auto" style={{ background: t.bg, color: t.fg, "--l-bg": t.bg, "--l-fg": t.fg } as React.CSSProperties} onMouseUp={onMouseUp} onTouchEnd={onMouseUp}
+    <div ref={box} className="leitor leitor-folha w-full h-full overflow-y-auto" style={{ backgroundColor: t.bg, color: t.fg, "--l-bg": t.bg, "--l-fg": t.fg } as React.CSSProperties} onMouseUp={onMouseUp} onTouchEnd={onMouseUp}
       onMouseMove={hover} onMouseLeave={() => { sobre.current = ""; cb.current.onNotaHover?.(null); notaSobre.current = ""; cb.current.onNotaLivro?.(null); }}
       onScroll={() => { if (sobre.current) { sobre.current = ""; cb.current.onNotaHover?.(null); } if (notaSobre.current) { notaSobre.current = ""; cb.current.onNotaLivro?.(null); } }}
       onClick={(e) => { if ((e.target as Element).closest?.("[data-nota],[data-termo]")) { notaDoLivro(e.target, true); return; } const m = (e.target as Element).closest?.("mark[data-anns]") as HTMLElement | null; const id = m?.dataset.anns?.split(",")[0]; if (id && !window.getSelection()?.toString().trim()) cb.current.onAnnotationClick(id); }}>
@@ -283,9 +284,9 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
         {corpo}
         {current && (
           <div className={`leitor-nav leitor-pag ${comMargem ? "max-w-[68ch] mx-auto" : ""}`}>
-            <button onClick={() => go(page - 1)} disabled={page === 0}>← Anterior</button>
-            <span>{page + 1} de {pages.length}</span>
-            <button onClick={() => go(page + 1)} disabled={page >= pages.length - 1}>Próxima →</button>
+            <button onClick={() => go(page - 1)} disabled={page === 0}><ArrowLeft size={15} /> Anterior</button>
+            <span>Página {page + 1} de {pages.length}</span>
+            <button onClick={() => go(page + 1)} disabled={page >= pages.length - 1}>Próxima <ArrowRight size={15} /></button>
           </div>
         )}
       </article>

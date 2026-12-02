@@ -60,7 +60,7 @@ export function BotaoFoco({ onClick, className = "" }: { onClick: () => void; cl
 
 export function SairDoFoco({ onClick }: { onClick: () => void }) {
   return (
-    <button className="flex items-center gap-1 whitespace-nowrap hover:opacity-100" onClick={onClick} title="Sair do modo foco (Esc)">
+    <button className="leitor-btn !h-7 !text-[11.5px]" onClick={onClick} title="Sair do modo foco (Esc)">
       <Minimize2 size={12} /> <span className="hidden sm:inline">sair do foco (Esc)</span><span className="sm:hidden">sair</span>
     </button>
   );

@@ -13,6 +13,7 @@ import { PrefsPanel } from "@/components/reader/prefs-panel";
 import { stepZoom, useEffectiveTheme, useReaderPrefs, zoomOf, ZOOM } from "@/components/reader/prefs";
 import { THEMES, textoFaltamNoCapitulo, type NotaDoLivro, type ReaderHandle, type TocItem } from "@/components/reader/types";
 import { NotaLivroBalao } from "@/components/reader/notas-balao";
+import { AnelProgresso } from "@/components/reader/anel-progresso";
 import { ReadingTracker } from "@/lib/reading-tracker";
 import { useTimerEstado } from "@/components/timer-context";
 import { supabase, fire } from "@/lib/supabase/client";
@@ -224,7 +225,7 @@ export default function AulaAberta() {
     <div ref={raiz} className="leitor fixed inset-0 z-20 flex flex-col pt-safe pb-safe" style={{ background: t.bg, color: t.fg, "--l-bg": t.bg, "--l-fg": t.fg, "--leitor-area": "var(--area-estudos)" } as React.CSSProperties}>
       {!foco && (
       <header className="leitor-topo">
-        <button onClick={() => { void flush(); router.push("/estudos"); }} className="leitor-btn" title="Voltar aos Estudos" aria-label="Voltar"><ChevronLeft size={18} /></button>
+        <button onClick={() => { void flush(); router.push("/estudos"); }} className="leitor-btn leitor-redondo" title="Voltar aos Estudos" aria-label="Voltar"><ChevronLeft size={18} /></button>
         <div className="leitor-titulo">
           <div>{aula?.title ?? "Abrindo a aula…"}</div>
           <div>{[aula?.course, aula?.folder, rotulo].filter(Boolean).join(" · ")}</div>
@@ -235,13 +236,12 @@ export default function AulaAberta() {
               <span>{fmtClock(sessao.seconds)}</span>
               <span>{nf.format(sessao.words)} pal.</span>
               <span>{wpm ? `${wpm} ppm` : "— ppm"}</span>
-              {aula?.situacao === "lendo" && (
-                <span title={`Progresso na aula · tempo que falta no seu ritmo médio (${ppmBase} ppm)`}>
-                  {Math.round(progresso * 100)}%{aula?.palavras ? ` · faltam ≈ ${fmtDuration((aula.palavras * (1 - progresso)) / ppmBase * 60)}` : ""}
-                </span>
+              {aula?.situacao === "lendo" && <AnelProgresso valor={progresso} title="Progresso na aula" />}
+              {aula?.situacao === "lendo" && !!aula.palavras && (
+                <span title={`Tempo que falta no seu ritmo médio (${ppmBase} ppm)`}>faltam ≈ {fmtDuration((aula.palavras * (1 - progresso)) / ppmBase * 60)}</span>
               )}
             </div>
-            {aula?.situacao === "lendo" && <span className="leitor-sessao lg:hidden" title="Progresso na aula">{Math.round(progresso * 100)}%</span>}
+            {aula?.situacao === "lendo" && <span className="leitor-sessao lg:hidden"><AnelProgresso valor={progresso} title="Progresso na aula" /></span>}
             <div className="leitor-grupo hidden sm:inline-flex" title="Zoom (teclas + e −)">
               <button className="leitor-btn" onClick={() => setPrefs((p) => stepZoom(p, -1))} disabled={zoom <= ZOOM[0]} aria-label="Diminuir"><ZoomOut size={15} /></button>
               <button className="leitor-btn tabular-nums w-12" onClick={() => setPrefs((p) => ({ ...p, sizePt: 12 }))} title="Voltar a 100%">{zoom}%</button>
@@ -251,7 +251,7 @@ export default function AulaAberta() {
         )}
         {aula && (
           <button onClick={alternarConcluida} title={feita ? "Voltar para “Lendo”" : "Marcar a aula como concluída"}
-            className={feita || progresso < 0.97 ? "leitor-btn !border !border-[var(--l-linha)]" : "leitor-primario"}
+            className={feita || progresso < 0.97 ? "leitor-btn leitor-redondo !px-3" : "leitor-primario"}
             style={feita ? { color: "var(--good)" } : undefined}>
             {feita ? <CircleCheck size={15} /> : <Check size={15} />}
             <span className="hidden sm:inline">{feita ? "Concluída" : "Concluir aula"}</span>
@@ -298,7 +298,7 @@ export default function AulaAberta() {
           <span style={{ color: "var(--l-suave)" }}>
             {aula.situacao === "concluida" ? "Aula concluída — folheando: não conta nos indicadores." : "Folheando: não conta nos indicadores nem muda a porcentagem."}
           </span>
-          {aula.situacao === "pendente" && <button className="leitor-primario !h-7" onClick={() => void comecarAEstudar()}>Começar a estudar</button>}
+          {aula.situacao === "pendente" && <button className="leitor-primario !h-8" data-cor onClick={() => void comecarAEstudar()}>Começar a estudar</button>}
         </div>
       )}
 
@@ -345,10 +345,10 @@ export default function AulaAberta() {
 
           {!sel && !editar && <NotaLivroBalao nota={notaLivro} onFechar={() => setNotaLivroEstado(null)} />}
           {sel && !editar && (
-            <div data-barra-selecao className="leitor-cartao absolute left-1/2 -translate-x-1/2 bottom-5 z-30 p-3.5 w-[min(500px,calc(100%-2rem))]">
-              <p className="text-[13px] line-clamp-2 font-serif italic border-l-2 pl-3" style={{ borderColor: "var(--l-acento)", color: "var(--l-suave)" }}>“{sel.quote}”</p>
-              <div className="flex gap-2 mt-3 justify-end">
-                <button className="leitor-btn" onClick={() => setSel(null)} aria-label="Cancelar"><X size={16} /></button>
+            <div data-barra-selecao className="leitor-cartao absolute left-1/2 -translate-x-1/2 bottom-6 z-30 p-4 w-[min(520px,calc(100%-2rem))]">
+              <p className="text-[13.5px] line-clamp-2 font-serif italic border-l-[3px] pl-3" style={{ borderColor: "var(--l-acento)", color: "var(--l-suave)" }}>“{sel.quote}”</p>
+              <div className="flex gap-2 mt-3.5 justify-end">
+                <button className="leitor-btn leitor-redondo" onClick={() => setSel(null)} aria-label="Cancelar"><X size={16} /></button>
                 <button className="leitor-primario" onClick={citar}><Quote size={14} /> Levar para as anotações</button>
               </div>
             </div>
@@ -363,13 +363,13 @@ export default function AulaAberta() {
 
         {/* minhas anotações, ao lado do texto */}
         {notas && aula && (
-          <aside className="leitor-painel fixed lg:static inset-y-0 right-0 z-40 w-[min(420px,92vw)] lg:w-[380px] shrink-0 flex flex-col shadow-2xl lg:shadow-none pt-safe lg:pt-0"
+          <aside className="leitor-painel fixed lg:static inset-y-0 right-0 z-40 w-[min(420px,92vw)] lg:w-[380px] shrink-0 flex flex-col pt-safe lg:pt-0"
             style={{ background: "var(--l-cartao)" }}>
-            <div className="flex items-center justify-between pl-5 pr-2 h-14 shrink-0" style={{ borderBottom: "1px solid var(--l-linha)" }}>
-              <span className="font-semibold text-sm flex items-center gap-2"><NotebookPen size={15} style={{ color: "var(--l-acento)" }} /> Minhas anotações</span>
-              <span className="flex items-center gap-1">
+            <div className="leitor-painel-topo">
+              <span className="leitor-painel-titulo"><NotebookPen size={16} style={{ color: "var(--l-acento)" }} /> Minhas anotações</span>
+              <span className="flex items-center gap-2">
                 <span className="text-xs" style={{ color: "var(--l-fraco)" }}>{salvo === "salvo" ? "salvo" : "salvando…"}</span>
-                <button onClick={() => setNotas(false)} className="leitor-btn" aria-label="Fechar"><X size={17} /></button>
+                <button onClick={() => setNotas(false)} className="leitor-btn leitor-redondo" aria-label="Fechar"><X size={17} /></button>
               </span>
             </div>
             <textarea className="flex-1 w-full resize-none bg-transparent outline-none px-5 py-4 text-[15px] leading-[1.7] placeholder:text-[var(--l-fraco)]"
@@ -390,17 +390,17 @@ export default function AulaAberta() {
 
       {!editar && (
         <footer className={`leitor-rodape transition-opacity ${foco ? "opacity-30 hover:opacity-100" : ""}`}>
-          <button className="leitor-btn !min-w-7 !h-7" onClick={() => reader.current?.prev()} aria-label="Página anterior"><ChevronLeft size={16} /></button>
+          <button className="leitor-btn" onClick={() => reader.current?.prev()} aria-label="Página anterior"><ChevronLeft size={16} /></button>
           <div className="leitor-progresso" title={`${Math.round(progresso * 100)}% da aula`}><span style={{ width: `${progresso * 100}%` }} /></div>
           {faltamCap !== null && <span className="whitespace-nowrap tabular-nums" title="Páginas que faltam até a próxima parte da aula">{textoFaltamNoCapitulo(faltamCap, "trecho")}</span>}
-          <button className="leitor-btn !min-w-7 !h-7" onClick={() => reader.current?.next()} aria-label="Próxima página"><ChevronRight size={16} /></button>
+          <button className="leitor-btn" onClick={() => reader.current?.next()} aria-label="Próxima página"><ChevronRight size={16} /></button>
           {foco && (
             <>
               <span className="hidden sm:flex items-center gap-3 tabular-nums font-mono ml-1" title="Esta sessão de leitura">
                 <span>{fmtClock(sessao.seconds)}</span><span>{nf.format(sessao.words)} pal.</span>
                 {aula?.situacao === "lendo" && <span>{Math.round(progresso * 100)}%</span>}
               </span>
-              <button className={`flex items-center gap-1 hover:opacity-100 ${notas ? "opacity-100" : ""}`} title="Minhas anotações" onClick={() => setNotas(!notas)}>
+              <button className="leitor-btn !h-7 !text-[11.5px]" aria-pressed={notas} title="Minhas anotações" onClick={() => setNotas(!notas)}>
                 <NotebookPen size={12} /> <span className="hidden sm:inline">anotações</span>
               </button>
               <SairDoFoco onClick={sairFoco} />

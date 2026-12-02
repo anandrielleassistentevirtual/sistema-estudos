@@ -19,6 +19,7 @@ import { useTimerEstado } from "@/components/timer-context";
 import { literaryFromHighlight } from "@/lib/zettel";
 import { DicaNaoPerturbe, SairDoFoco, useModoFoco } from "@/components/reader/modo-foco";
 import { NotaLivroBalao, NotasBalao } from "@/components/reader/notas-balao";
+import { AnelProgresso } from "@/components/reader/anel-progresso";
 import { RoteiroLeitura, type LivroRoteiro } from "@/components/roteiro-leitura";
 import { COR_NIVEL, MOTIVOS_LEITURA, NIVEIS_LEITURA, progressoDoRoteiro, type Roteiro } from "@/lib/adler";
 import type { NotaDoLivro, NotaHover } from "@/components/reader/types";
@@ -244,7 +245,7 @@ export default function Ler() {
     <div ref={raiz} className="leitor fixed inset-0 z-20 flex flex-col pt-safe pb-safe" style={{ background: t.bg, color: t.fg, "--l-bg": t.bg, "--l-fg": t.fg, "--leitor-area": "var(--area-leitura)" } as React.CSSProperties}>
       {!foco && (
       <header className="leitor-topo">
-        <Link href="/biblioteca" className="leitor-btn" title="Voltar à Biblioteca" aria-label="Voltar"><ChevronLeft size={18} /></Link>
+        <Link href="/biblioteca" className="leitor-btn leitor-redondo" title="Voltar à Biblioteca" aria-label="Voltar"><ChevronLeft size={18} /></Link>
         <div className="leitor-titulo">
           <div>{book?.title ?? "Carregando…"}</div>
           {label && <div>{label}</div>}
@@ -253,11 +254,11 @@ export default function Ler() {
           <span>{fmtClock(session.seconds)}</span>
           <span>{nf.format(session.words)} pal.</span>
           <span>{wpm ? `${wpm} ppm` : "— ppm"}</span>
-          {book?.status === "lendo" && <span title="Progresso no livro">{Math.round(progress * 100)}%</span>}
+          {book?.status === "lendo" && <AnelProgresso valor={progress} title="Progresso no livro" />}
         </div>
-        {book?.status === "lendo" && <span className="leitor-sessao lg:hidden" title="Progresso no livro">{Math.round(progress * 100)}%</span>}
+        {book?.status === "lendo" && <span className="leitor-sessao lg:hidden"><AnelProgresso valor={progress} title="Progresso no livro" /></span>}
         {progress > 0.97 && book?.status === "lendo" && (
-          <button className="leitor-primario" onClick={markRead}><Check size={14} /> Concluir</button>
+          <button className="leitor-primario" onClick={markRead} title="Marcar o livro como lido" aria-label="Concluir o livro"><Check size={14} /> <span className="hidden sm:inline">Concluir</span></button>
         )}
         <div className="leitor-grupo hidden sm:inline-flex" title="Zoom (teclas + e −)">
           <button className="leitor-btn" onClick={() => setZoom(-1)} disabled={zoom <= ZOOM[0]} aria-label="Diminuir"><ZoomOut size={15} /></button>
@@ -288,7 +289,7 @@ export default function Ler() {
           <button className="leitor-btn" aria-pressed={showPrefs} onClick={() => { setShowPrefs(!showPrefs); setShowAnns(false); setShowToc(false); setShowRoteiro(false); }} title="Aparência: tema, fonte, tamanho" aria-label="Aparência"><Type size={16} /></button>
           <button className="leitor-btn" aria-pressed={showAnns} onClick={() => { setShowAnns(!showAnns); setShowPrefs(false); setShowToc(false); setShowRoteiro(false); }} title="Destaques e anotações" aria-label="Destaques e anotações">
             <Highlighter size={16} />
-            {anns.length > 0 && <span className="text-[11px] tabular-nums">{anns.length}</span>}
+            {anns.length > 0 && <span className="leitor-contador">{anns.length}</span>}
           </button>
           {book && book.format !== "fisico" && (
             <button className="leitor-btn hidden sm:inline-flex" title="Baixar o arquivo do livro" aria-label="Baixar o arquivo do livro" onClick={() => book && void saveBookFile(book)}><Download size={15} /></button>
@@ -302,7 +303,7 @@ export default function Ler() {
             {book.status === "lido" ? "Livro já lido — folheando: não conta nos indicadores." : "Folheando: não conta nos indicadores nem muda a porcentagem."}
           </span>
           {book.status !== "lido" && (
-            <button className="leitor-primario !h-7" onClick={() => void comecarALer()}>{book.status === "pausado" ? "Retomar a leitura" : "Começar a ler"}</button>
+            <button className="leitor-primario !h-8" data-cor onClick={() => void comecarALer()}>{book.status === "pausado" ? "Retomar a leitura" : "Começar a ler"}</button>
           )}
           {!book.nivel_leitura && book.status !== "lido" && (
             <button className="text-xs underline underline-offset-2 opacity-80 hover:opacity-100" onClick={() => { setShowRoteiro(true); setShowAnns(false); setShowPrefs(false); setShowToc(false); }}>
@@ -346,28 +347,26 @@ export default function Ler() {
         )}
 
         {showAnns && (
-          <aside className="leitor-painel absolute right-0 top-0 bottom-0 z-30 w-full sm:w-[400px] flex flex-col shadow-2xl">
-            <div className="flex items-center justify-between pl-5 pr-2 h-14 shrink-0" style={{ borderBottom: "1px solid var(--l-linha)" }}>
-              <span className="text-sm font-semibold flex items-center gap-2"><Highlighter size={15} style={{ color: "var(--l-acento)" }} /> Destaques
-                <span className="font-normal tabular-nums" style={{ color: "var(--l-suave)" }}>{anns.length}</span></span>
-              <button className="leitor-btn" onClick={() => setShowAnns(false)} aria-label="Fechar"><X size={17} /></button>
+          <aside className="leitor-painel absolute right-0 top-0 bottom-0 z-30 w-full sm:w-[400px] flex flex-col">
+            <div className="leitor-painel-topo">
+              <span className="leitor-painel-titulo"><Highlighter size={16} style={{ color: "var(--l-acento)" }} /> Destaques
+                {anns.length > 0 && <span className="leitor-contador">{anns.length}</span>}</span>
+              <button className="leitor-btn leitor-redondo" onClick={() => setShowAnns(false)} aria-label="Fechar"><X size={17} /></button>
             </div>
-            <div className="overflow-y-auto flex-1 p-4 space-y-3">
+            <div className="overflow-y-auto flex-1 p-4 space-y-3.5">
               {anns.length === 0 && (
-                <div className="text-center px-6 py-10 text-sm" style={{ color: "var(--l-suave)" }}>
-                  <Highlighter size={22} className="mx-auto mb-3 opacity-60" />
+                <div className="text-center px-6 py-12 text-sm leading-relaxed" style={{ color: "var(--l-suave)" }}>
+                  <span className="mx-auto mb-4 w-12 h-12 rounded-full grid place-items-center" style={{ background: "var(--l-acento-suave)", color: "var(--l-acento)" }}><Highlighter size={20} /></span>
                   Selecione um trecho do texto para destacar e escrever o que ele provoca em você.
                   <div className="mt-2 text-xs" style={{ color: "var(--l-fraco)" }}>Para comentar um parágrafo inteiro, escreva direto na margem, ao lado dele.</div>
                 </div>
               )}
               {anns.map((a) => (
-                <div key={a.id} className="rounded-2xl p-4" style={{ background: "var(--l-cartao)", border: "1px solid var(--l-linha)" }}>
-                  <button className="text-left text-[14.5px] font-serif leading-relaxed border-l-2 pl-3"
-                    style={{ borderColor: HL_COLORS[a.color] ?? HL_COLORS.amarelo }}
-                    onClick={() => reader.current?.goTo(a.location)}>
+                <div key={a.id} className="leitor-destaque" style={{ "--c": HL_COLORS[a.color] ?? HL_COLORS.amarelo } as React.CSSProperties}>
+                  <button title="Ir para o trecho" onClick={() => reader.current?.goTo(a.location)}>
                     “{a.quote.length > 280 ? a.quote.slice(0, 280) + "…" : a.quote}”
                   </button>
-                  <textarea className="leitor-campo mt-3 min-h-[64px] resize-none" placeholder="O que este trecho diz para você?" defaultValue={a.note}
+                  <textarea className="leitor-campo mt-3 min-h-[60px] resize-none" placeholder="O que este trecho diz para você?" defaultValue={a.note}
                     style={{ fieldSizing: "content" } as React.CSSProperties}
                     onBlur={(e) => {
                       const note = e.target.value;
@@ -376,8 +375,8 @@ export default function Ler() {
                       fire(supabase().from("annotations").update({ note }).eq("id", a.id));
                     }} />
                   <div className="flex justify-end gap-1 mt-2">
-                    <button className="leitor-btn" onClick={() => toAnki(a)} title="Criar cartão no Anki"><Layers size={14} /> Anki</button>
-                    <button className="leitor-btn hover:!text-critical" title="Apagar o destaque" aria-label="Apagar o destaque"
+                    <button className="leitor-btn !h-8" onClick={() => toAnki(a)} title="Criar cartão no Anki"><Layers size={14} /> Anki</button>
+                    <button className="leitor-btn !h-8 hover:!text-critical" title="Apagar o destaque" aria-label="Apagar o destaque"
                       onClick={async () => {
                         setAnns((all) => all.filter((x) => x.id !== a.id));
                         await supabase().from("notes").delete().eq("annotation_id", a.id).eq("status", "a_tratar");
@@ -393,20 +392,19 @@ export default function Ler() {
         )}
 
         {sel && (
-          <div data-barra-selecao className="leitor-cartao absolute left-1/2 -translate-x-1/2 bottom-5 z-30 p-3.5 w-[min(560px,calc(100%-2rem))]">
-            <p className="text-[13px] line-clamp-2 font-serif italic border-l-2 pl-3" style={{ borderColor: HL_COLORS[selColor], color: "var(--l-suave)" }}>“{sel.quote}”</p>
-            <div className="flex gap-2 mt-3 items-center">
-              <div className="flex gap-1.5 shrink-0">
+          <div data-barra-selecao className="leitor-cartao absolute left-1/2 -translate-x-1/2 bottom-6 z-30 p-4 w-[min(580px,calc(100%-2rem))]">
+            <p className="text-[13.5px] line-clamp-2 font-serif italic border-l-[3px] pl-3 transition-colors" style={{ borderColor: HL_COLORS[selColor], color: "var(--l-suave)" }}>“{sel.quote}”</p>
+            <div className="flex gap-2.5 mt-3.5 items-center">
+              <div className="flex gap-2 shrink-0 pl-0.5">
                 {Object.entries(HL_COLORS).map(([k, c]) => (
                   <button key={k} title={k} aria-label={`Destacar em ${k}`} aria-pressed={selColor === k} onClick={() => setSelColor(k)}
-                    className="w-6 h-6 rounded-full shrink-0 transition-transform hover:scale-110"
-                    style={{ background: c, boxShadow: selColor === k ? `0 0 0 2px var(--l-bg), 0 0 0 4px ${c}` : undefined }} />
+                    className="leitor-cor" style={{ "--c": c } as React.CSSProperties} />
                 ))}
               </div>
               <input className="leitor-campo" placeholder="Escreva o que pensou (opcional)" value={selNote} onChange={(e) => setSelNote(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && saveHighlight()} />
               <button className="leitor-primario" onClick={saveHighlight}>Destacar</button>
-              <button className="leitor-btn" onClick={() => setSel(null)} aria-label="Cancelar"><X size={16} /></button>
+              <button className="leitor-btn leitor-redondo" onClick={() => setSel(null)} aria-label="Cancelar"><X size={16} /></button>
             </div>
           </div>
         )}
@@ -422,10 +420,10 @@ export default function Ler() {
       </div>
 
       <footer className={`leitor-rodape transition-opacity ${foco ? "opacity-30 hover:opacity-100" : ""}`}>
-        <button className="leitor-btn !min-w-7 !h-7" onClick={() => reader.current?.prev()} aria-label="Página anterior"><ChevronLeft size={16} /></button>
+        <button className="leitor-btn" onClick={() => reader.current?.prev()} aria-label="Página anterior"><ChevronLeft size={16} /></button>
         <div className="leitor-progresso" title={`${Math.round(progress * 100)}% do livro`}><span style={{ width: `${progress * 100}%` }} /></div>
         {faltamCap !== null && <span className="whitespace-nowrap tabular-nums" title="Páginas que faltam até o próximo capítulo">{textoFaltamNoCapitulo(faltamCap)}</span>}
-        <button className="leitor-btn !min-w-7 !h-7" onClick={() => reader.current?.next()} aria-label="Próxima página"><ChevronRight size={16} /></button>
+        <button className="leitor-btn" onClick={() => reader.current?.next()} aria-label="Próxima página"><ChevronRight size={16} /></button>
         {foco && (
           <>
             <span className="hidden sm:flex items-center gap-3 tabular-nums font-mono ml-1" title="Esta sessão de leitura">

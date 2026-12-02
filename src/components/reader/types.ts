@@ -27,9 +27,10 @@ export const FONTS: Record<ReaderFont, { label: string; css: string }> = {
 };
 
 export const THEMES: Record<ConcreteTheme, { bg: string; fg: string; label: string }> = {
-  claro: { bg: "#ffffff", fg: "#1c1c1c", label: "Claro" },
-  sepia: { bg: "#f4ecd8", fg: "#4a3b2a", label: "Sépia" },
-  escuro: { bg: "#1c1c1e", fg: "#f2f2f7", label: "Escuro" },
+  // papel levemente quente (menos ofuscante que o branco puro), sépia mais profundo e um escuro grafite com letra marfim
+  claro: { bg: "#fcfbf8", fg: "#1d1c1a", label: "Claro" },
+  sepia: { bg: "#f4ecd8", fg: "#3f3122", label: "Sépia" },
+  escuro: { bg: "#18181a", fg: "#ebe8e2", label: "Escuro" },
 };
 
 export const HL_COLORS: Record<string, string> = {
