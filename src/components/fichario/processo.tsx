@@ -50,12 +50,12 @@ const PASSOS = ["De onde veio", "Com as suas palavras", "Por que importa", "Em u
 /** página escrita à mão ("p. 42") pode ser editada; a do leitor ("p:3") e o EPUB ficam como vieram */
 const pagEditavel = (loc: string) => !loc.startsWith("p:") && !loc.startsWith("epubcfi");
 
-export function ProcessoDeCriacao({ chave, inicio = {}, livroFixo, livros = [], cartoes, letra, onGuardar, onCancelar }: {
+export function ProcessoDeCriacao({ chave, inicio = {}, fonteFixa, livros = [], cartoes, letra, onGuardar, onCancelar }: {
   /** identifica o rascunho no aparelho (ex.: a marca de onde veio) */
   chave: string;
   inicio?: Inicio;
-  /** na mesa de um livro: a fonte já é este livro */
-  livroFixo?: Livro | null;
+  /** na mesa de um livro ou de uma aula: a fonte já é ela (quem chama prende o cartão a ela) */
+  fonteFixa?: { rotulo: string } | null;
   /** no Fichário: os livros para escolher a fonte */
   livros?: Livro[];
   cartoes: Note[];
@@ -65,7 +65,7 @@ export function ProcessoDeCriacao({ chave, inicio = {}, livroFixo, livros = [], 
 }) {
   const guardado = `fichario-rascunho:${chave}`;
   const vazio: Rascunho = {
-    passo: 0, fonte: livroFixo || inicio.book_id ? "livro" : "minha", book_id: livroFixo?.id ?? inicio.book_id ?? "",
+    passo: 0, fonte: fonteFixa || inicio.book_id ? "livro" : "minha", book_id: inicio.book_id ?? "",
     pagina: inicio.location ?? "", quote: inicio.quote ?? "", palavras: inicio.palavras ?? "", porque: "", titulo: "",
     lugar: "tema", ligacoes: [], tinta: "grafite",
   };
@@ -90,8 +90,9 @@ export function ProcessoDeCriacao({ chave, inicio = {}, livroFixo, livros = [], 
   useLayoutEffect(() => { campo.current?.focus(); }, [r.passo]);
 
   const set = (p: Partial<Rascunho>) => setR((x) => ({ ...x, ...p }));
-  const livro = livroFixo ?? livros.find((b) => b.id === r.book_id) ?? null;
-  const daFonte = r.fonte === "livro" && livro;
+  const livro = livros.find((b) => b.id === r.book_id) ?? null;
+  const daFonte = !!fonteFixa || (r.fonte === "livro" && !!livro);
+  const rotuloFonte = fonteFixa?.rotulo ?? (livro ? bookName(livro) : "");
 
   const numero = useMemo(() => (r.lugar === "tema" ? proximoTema(cartoes) : proximoFilho(r.lugar, cartoes)), [r.lugar, cartoes]);
   const lugares = useMemo(() => cartoes.filter((c) => c.numero).sort((a, b) => compararNumero(a.numero, b.numero)), [cartoes]);
@@ -111,12 +112,12 @@ export function ProcessoDeCriacao({ chave, inicio = {}, livroFixo, livros = [], 
     return {
       id: "rascunho", kind: "atomica", folder: "", professor: "", course: "", created_at: "", updated_at: "",
       title: r.titulo.trim(), content: linhas.filter(Boolean).join("\n"), quote: daFonte ? r.quote.trim() : "",
-      book_id: daFonte ? livro.id : null, location: loc, numero, tinta: r.tinta,
+      book_id: !fonteFixa && daFonte && livro ? livro.id : null, location: loc, numero, tinta: r.tinta,
     };
   }
 
   const pronto = [
-    r.fonte === "minha" || !!livro,
+    !!fonteFixa || r.fonte === "minha" || !!livro,
     r.palavras.trim().length > 0,
     true,
     r.titulo.trim().length > 0,
@@ -197,17 +198,17 @@ export function ProcessoDeCriacao({ chave, inicio = {}, livroFixo, livros = [], 
       {r.passo === 0 && (
         <div className="space-y-4">
           <p className="text-sm text-muted">Guardar a fonte é o que deixa você achar o trecho de novo daqui a anos.</p>
-          {livroFixo ? (
-            <p className="text-sm"><span className="text-muted">Livro:</span> <b className="font-medium">{bookName(livroFixo)}</b></p>
+          {fonteFixa ? (
+            <p className="text-sm"><span className="text-muted">Fonte:</span> <b className="font-medium">{fonteFixa.rotulo}</b></p>
           ) : (
             <div className="seg seg-md" role="group" aria-label="Fonte">
               <button type="button" aria-pressed={r.fonte === "livro"} onClick={() => set({ fonte: "livro" })}>De um livro</button>
               <button type="button" aria-pressed={r.fonte === "minha"} onClick={() => set({ fonte: "minha" })}>Uma ideia minha</button>
             </div>
           )}
-          {r.fonte === "livro" && (
+          {(fonteFixa || r.fonte === "livro") && (
             <>
-              {!livroFixo && (
+              {!fonteFixa && (
                 <select className="input" value={r.book_id} onChange={(e) => set({ book_id: e.target.value })} aria-label="Livro">
                   <option value="">— escolha o livro —</option>
                   {livros.map((b) => <option key={b.id} value={b.id}>{bookName(b)}</option>)}
@@ -226,7 +227,7 @@ export function ProcessoDeCriacao({ chave, inicio = {}, livroFixo, livros = [], 
               </div>
             </>
           )}
-          {r.fonte === "minha" && <p className="text-sm text-muted">Uma ideia sua não precisa de fonte. Siga em frente.</p>}
+          {!fonteFixa && r.fonte === "minha" && <p className="text-sm text-muted">Uma ideia sua não precisa de fonte. Siga em frente.</p>}
         </div>
       )}
 
@@ -330,7 +331,7 @@ export function ProcessoDeCriacao({ chave, inicio = {}, livroFixo, livros = [], 
         <div className="space-y-3">
           <p className="text-sm text-muted">Aqui está, montado. Dê o último retoque direto no cartão, escolha a tinta e guarde.</p>
           <Cartao cartao={final} letra={letra}
-            fonte={final.book_id && livro ? <><span className="truncate">{bookName(livro)}</span><span className="shrink-0">{locationLabel(final.location ?? "")}</span></> : undefined}
+            fonte={daFonte && rotuloFonte ? <><span className="truncate">{rotuloFonte}</span><span className="shrink-0">{locationLabel(final.location ?? "")}</span></> : undefined}
             onPatch={(p) => setFinal((f) => (f ? { ...f, ...p } : f))} />
           <div className="flex items-center gap-1.5" role="group" aria-label="Tinta">
             {TINTAS.map((t) => (

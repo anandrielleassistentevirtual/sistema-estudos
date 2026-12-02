@@ -111,7 +111,7 @@ export const cartaoVazio = (c: Pick<Note, "title" | "content">) => !c.title.trim
 
 /* ───────────── a caixa (carregar, criar, salvar) ───────────── */
 
-type Patch = Partial<Pick<Note, "title" | "content" | "quote" | "numero" | "tinta" | "location" | "book_id">>;
+type Patch = Partial<Pick<Note, "title" | "content" | "quote" | "numero" | "tinta" | "location" | "book_id" | "aula_id">>;
 
 /**
  * Os cartões do fichário, em ordem de numeração. As mudanças aparecem na hora e vão para o banco

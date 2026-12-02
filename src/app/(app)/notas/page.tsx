@@ -5,7 +5,7 @@ import { ChevronLeft, Download, LayoutGrid, Plus, Rows3, Search, Upload } from "
 import { Empty, Page } from "@/components/page";
 import { NotasTabs } from "@/components/notas-tabs";
 import { CartaoMini } from "@/components/fichario/cartao";
-import { EditorDeCartao, type LivroFonte } from "@/components/fichario/editor";
+import { EditorDeCartao, type Fonte, type LivroFonte } from "@/components/fichario/editor";
 import { ProcessoDeCriacao, type NovoCartao } from "@/components/fichario/processo";
 import { todas } from "@/lib/supabase/todas";
 import { supabase } from "@/lib/supabase/client";
@@ -26,6 +26,7 @@ export default function Fichario() {
   const { cartoes, pronto, salvando, carregar, criar, atualizar, apagar, renomear } = useCartoes();
   const [letra, setLetra] = useLetra();
   const [livros, setLivros] = useState<Map<string, LivroFonte>>(new Map());
+  const [aulas, setAulas] = useState<Map<string, { id: string; title: string; course: string }>>(new Map());
   const [atualId, setAtualId] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [vista, setVista] = useState<"cartao" | "caixa">("cartao");
@@ -54,6 +55,23 @@ export default function Fichario() {
       setLivros(new Map(((data as LivroFonte[]) ?? []).map((b) => [b.id, b])));
     });
   }, [idsLivros]);
+  // e as aulas
+  const idsAulas = useMemo(() => [...new Set(cartoes.map((c) => c.aula_id).filter(Boolean) as string[])].sort().join(","), [cartoes]);
+  useEffect(() => {
+    if (!idsAulas) return;
+    void supabase().from("notes").select("id,title,course").in("id", idsAulas.split(",")).then(({ data }) => {
+      setAulas(new Map(((data as { id: string; title: string; course: string }[]) ?? []).map((a) => [a.id, a])));
+    });
+  }, [idsAulas]);
+
+  /** de onde veio o cartão (para o rodapé, com o caminho até a mesa do livro ou da aula) */
+  const fonteDe = (c: Note): Fonte | null => {
+    const l = c.book_id ? livros.get(c.book_id) : undefined;
+    if (l) return { rotulo: bookName(l), href: `/notas/livros/${l.id}` };
+    const a = c.aula_id ? aulas.get(c.aula_id) : undefined;
+    if (a) return { rotulo: `${a.title}${a.course ? ` (${a.course})` : ""}`, href: `/notas/aulas/${a.id}` };
+    return null;
+  };
 
   const atual = cartoes.find((c) => c.id === atualId) ?? null;
   const visiveis = useMemo(() => {
@@ -109,8 +127,8 @@ export default function Fichario() {
       let nome = `${c.numero ?? ""} ${c.title || "sem título"}`.replace(/[\\/:*?"<>|]/g, "-").trim();
       while (usados.has(nome.toLowerCase())) nome += " (2)";
       usados.add(nome.toLowerCase());
-      const livro = c.book_id ? livros.get(c.book_id) : undefined;
-      const fonte = livro ? `${bookName(livro)}${c.location ? `, ${locationLabel(c.location)}` : ""}` : "";
+      const origem = fonteDe(c);
+      const fonte = origem ? `${origem.rotulo}${c.location ? `, ${locationLabel(c.location)}` : ""}` : "";
       const frente = ["---", `numero: "${c.numero ?? ""}"`, ...(fonte ? [`fonte: "${fonte.replace(/"/g, "'")}"`] : []), "---", ""].join("\n");
       const citacao = c.quote?.trim() ? `> ${c.quote.trim().replace(/\n/g, "\n> ")}\n\n` : "";
       zip.file(`${nome}.md`, `${frente}${citacao}${c.content}\n`);
@@ -229,12 +247,12 @@ export default function Fichario() {
               <div className={`max-w-[680px] ${naNota ? "" : "hidden lg:block"}`}>
                 <button className="lg:hidden btn btn-ghost px-1.5 -ml-1.5 mb-2" onClick={() => setNaNota(false)}><ChevronLeft size={18} /> Caixa</button>
                 <EditorDeCartao
-                  cartao={atual} cartoes={cartoes} livro={atual.book_id ? livros.get(atual.book_id) : null} letra={letra} salvando={salvando}
+                  cartao={atual} cartoes={cartoes} fonte={fonteDe(atual)} letra={letra} salvando={salvando}
                   onPatch={(p) => atualizar(atual.id, p)}
                   onRenomear={(a, n) => renomear(atual.id, a, n)}
                   onApagar={() => void remover(atual)}
                   onAbrir={abrir}
-                  onContinuar={(numero) => void novo({ numero, book_id: atual.book_id ?? null, tinta: atual.tinta ?? null })}
+                  onContinuar={(numero) => void novo({ numero, book_id: atual.book_id ?? null, aula_id: atual.aula_id ?? null, tinta: atual.tinta ?? null })}
                   onCriarComTitulo={(title) => void novo({ title })}
                 />
               </div>
