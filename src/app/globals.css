@@ -425,7 +425,7 @@ body {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
 }
 
-/* ---- abas de página (Livros · Mesas de objetivos; Inbox · Literárias…) ---- */
+/* ---- abas de página (Livros · Mesas de objetivos; Fichário · Livros…) ---- */
 .tabs {
   display: flex;
   gap: 0.25rem;
@@ -622,7 +622,7 @@ html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; -we
   html:not([data-menu="oculto"]) .timer-pilula:not([data-leitor]) { display: none; }
 }
 
-/* Grade de índice (Estante, Literárias, Estudos, Tarefas, Diário, Aulas): o índice de 17.5rem à esquerda a partir de lg.
+/* Grade de índice (Estante, Livros e Fichário das Notas, Estudos, Tarefas, Diário, Aulas): o índice de 17.5rem à esquerda a partir de lg.
    Fora de camada para vencer o grid-cols-1/gap-* que algum elemento ainda traga. */
 .grade-indice { display: grid; grid-template-columns: 1fr; gap: 1rem; align-items: start; }
 @media (min-width: 1024px) {
@@ -802,3 +802,110 @@ button.termo-ref { font: inherit; color: inherit; padding: 0; background: none; 
   .margem-nota:not([data-cheia]) textarea { padding-top: .1rem; padding-bottom: .1rem; }
   .margem-nota textarea::placeholder { color: var(--l-fraco, color-mix(in srgb, currentColor 30%, transparent)); }
 }
+
+/* ───────────── Fichário: o cartão 4x6 ─────────────
+   Papel de ficha pautada: o título acima da linha vermelha, o texto sobre as pautas azuis. A "tinta" é a cor
+   da caneta (sem significado, como as do Greene); a letra é manuscrita ou de livro (preferência do aparelho). */
+:root {
+  --papel: #fffdf6;
+  --pauta: rgba(64, 118, 196, 0.17);
+  --linha-vermelha: rgba(214, 72, 72, 0.5);
+  --tinta-grafite: #2a2a2d;
+  --tinta-azul: #1d4c9e;
+  --tinta-sepia: #7a4a1f;
+  --tinta-verde: #1d6a45;
+  --tinta-vermelho: #a3282a;
+  --tinta-roxo: #5a3a90;
+}
+:root[data-theme="dark"] {
+  --papel: #201f1c;
+  --pauta: rgba(150, 185, 255, 0.10);
+  --linha-vermelha: rgba(255, 112, 112, 0.42);
+  --tinta-grafite: #ebe7de;
+  --tinta-azul: #93b6ff;
+  --tinta-sepia: #dcae7f;
+  --tinta-verde: #86d2a8;
+  --tinta-vermelho: #ff9289;
+  --tinta-roxo: #c7aaf7;
+}
+[data-tinta="grafite"] { --tinta: var(--tinta-grafite); }
+[data-tinta="azul"] { --tinta: var(--tinta-azul); }
+[data-tinta="sepia"] { --tinta: var(--tinta-sepia); }
+[data-tinta="verde"] { --tinta: var(--tinta-verde); }
+[data-tinta="vermelho"] { --tinta: var(--tinta-vermelho); }
+[data-tinta="roxo"] { --tinta: var(--tinta-roxo); }
+
+.cartao {
+  --linha: 28px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 26rem;
+  padding: 12px 22px 10px;
+  background-color: var(--papel);
+  color: var(--tinta, var(--tinta-grafite));
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 10px 28px rgba(0, 0, 0, 0.08);
+  font-family: var(--font-serif);
+  font-size: 16px;
+}
+@media (min-width: 640px) { .cartao { aspect-ratio: 3 / 2; min-height: 0; } }
+.cartao[data-letra="manuscrita"] { --linha: 30px; font-family: var(--font-mao), "Segoe Print", "Bradley Hand", cursive; font-size: 23px; }
+.cartao:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent), 0 10px 28px rgba(0, 0, 0, 0.08); }
+
+.cartao-topo { display: flex; align-items: baseline; gap: 12px; padding-bottom: 3px; border-bottom: 1.5px solid var(--linha-vermelha); }
+.cartao-titulo, .cartao-numero, .cartao-texto, .cartao-citacao, .cartao-pagina {
+  background: transparent; border: 0; outline: none; color: inherit; font: inherit; padding: 0; margin: 0;
+}
+.cartao-titulo { flex: 1; min-width: 0; font-weight: 600; font-size: 1.08em; line-height: var(--linha); resize: none; field-sizing: content; }
+.cartao-numero { width: 5.5ch; flex: none; text-align: right; opacity: 0.7; line-height: var(--linha); }
+.cartao[data-letra="livro"] .cartao-numero { font-family: var(--font-mono); font-size: 13px; }
+.cartao-titulo::placeholder, .cartao-texto::placeholder, .cartao-citacao::placeholder { color: color-mix(in srgb, var(--tinta, currentColor) 32%, transparent); font-weight: 400; }
+
+/* o corpo rola junto com as pautas (background-attachment: local): o texto nunca sai da linha */
+.cartao-corpo {
+  flex: 1; min-height: 0; overflow-y: auto; cursor: text;
+  line-height: var(--linha);
+  background-image: linear-gradient(to bottom, transparent calc(var(--linha) - 1px), var(--pauta) calc(var(--linha) - 1px));
+  background-size: 100% var(--linha);
+  background-attachment: local;
+  scrollbar-width: thin;
+}
+.cartao-texto, .cartao-citacao { display: block; width: 100%; resize: none; line-height: var(--linha); field-sizing: content; }
+.cartao-texto { min-height: calc(var(--linha) * 3); }
+/* com .cartao na frente: vence a regra do celular que põe 16px em todo campo (e o 16px fica garantido) */
+.cartao .cartao-titulo { font-size: 1.08em; }
+.cartao .cartao-texto, .cartao .cartao-numero { font-size: inherit; }
+.cartao[data-letra="livro"] .cartao-numero { font-size: 13px; }
+@media (max-width: 767.98px) { .cartao[data-letra="livro"] .cartao-numero, .cartao .cartao-citacao { font-size: 16px; } }
+/* a citação é "datilografada" (como os trechos que o Greene imprime no cartão): sempre letra de livro */
+.cartao-citacao { font-family: var(--font-serif); font-style: italic; font-size: 15px; opacity: 0.85; }
+.cartao-rodape {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding-top: 6px; font-family: var(--font-sans); font-size: 11.5px; color: var(--muted); min-width: 0;
+}
+.cartao-pagina { width: 5ch; font-family: var(--font-sans); border-bottom: 1px dashed var(--border); }
+
+/* a miniatura: a caixa vista de cima */
+.cartao-mini {
+  --linha: 19px;
+  min-height: 0; aspect-ratio: 3 / 2; padding: 8px 12px; overflow: hidden; font-size: 12.5px; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 4px 12px rgba(0, 0, 0, 0.06);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.cartao-mini[data-letra="manuscrita"] { --linha: 20px; font-size: 16px; }
+.cartao-mini:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06), 0 10px 22px rgba(0, 0, 0, 0.1); }
+.cartao-mini[data-ativo] { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cartao-mini .cartao-corpo { overflow: hidden; display: block; }
+.cartao-mini .cartao-texto, .cartao-mini .cartao-citacao { white-space: pre-wrap; min-height: 0; }
+.cartao-mini .cartao-citacao { font-size: 11.5px; }
+.cartao-mini .cartao-numero { width: auto; }
+
+.tinta-ponto {
+  width: 18px; height: 18px; border-radius: 999px; background: var(--tinta);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--tinta) 40%, transparent); transition: transform 0.1s;
+}
+.tinta-ponto:hover { transform: scale(1.12); }
+.tinta-ponto[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--tinta); }
+@media (prefers-reduced-motion: reduce) { .cartao-mini, .tinta-ponto { transition: none; } }

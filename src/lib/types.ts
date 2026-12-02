@@ -66,6 +66,10 @@ export interface Note {
   source_id?: string | null;
   concluded_at?: string | null;
   completed_at?: string | null;
+  /** cartão do Fichário: posição na caixa (1, 1a, 1b, 1a1…) */
+  numero?: string | null;
+  /** cartão do Fichário: a cor da tinta */
+  tinta?: string | null;
 }
 
 export const STATUS_LABEL: Record<BookStatus, string> = {

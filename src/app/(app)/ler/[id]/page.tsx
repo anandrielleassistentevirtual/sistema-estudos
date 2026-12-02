@@ -177,13 +177,13 @@ export default function Ler() {
       .single();
     if (data) {
       setAnns((a) => [...a, data as Annotation]);
-      // todo destaque vira nota literária na Inbox do Zettelkasten
+      // todo destaque vira uma marca do livro, à espera de ser processada em Notas › Livros
       if (book) {
         void literaryFromHighlight({
           bookId: book.id, bookTitle: book.title, annotationId: (data as Annotation).id,
           quote: sel.quote, note: selNote, location: sel.location,
         });
-        setToast("Destaque salvo — e enviado para a Inbox das notas.");
+        setToast("Destaque salvo. Ele espera por você em Notas › Livros.");
       }
     }
     setSel(null);

@@ -63,8 +63,11 @@ export async function baixarCopia(progresso: (msg: string) => void): Promise<{ a
       const l = livros.get(n.book_id as string);
       const livro = l ? seguro(`${l.author ? `${l.author} - ` : ""}${l.title}`) : "sem livro";
       zip.file(`legivel/notas/literarias/${livro}/${titulo}.md`, `${n.quote ? `> ${n.quote}\n\n` : ""}${n.content ?? ""}`);
+    } else if (n.kind === "atomica") {
+      const citacao = String(n.quote ?? "").trim() ? `> ${String(n.quote).trim().replace(/\n/g, "\n> ")}\n\n` : "";
+      zip.file(`legivel/notas/fichario/${seguro(`${n.numero ?? ""} ${n.title || "sem título"}`.trim())}.md`, `${citacao}${n.content ?? ""}`);
     } else {
-      zip.file(`legivel/notas/${n.kind === "atomica" ? "atomicas" : "outras"}/${titulo}.md`, String(n.content ?? ""));
+      zip.file(`legivel/notas/outras/${titulo}.md`, String(n.content ?? ""));
     }
   }
   const diario = (dados.lectio_registros as Linha[])
