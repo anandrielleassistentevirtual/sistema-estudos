@@ -244,7 +244,7 @@ export default function Ler() {
     <div ref={raiz} className="leitor fixed inset-0 z-20 flex flex-col pt-safe pb-safe" style={{ background: t.bg, color: t.fg, "--l-bg": t.bg, "--l-fg": t.fg, "--leitor-area": "var(--area-leitura)" } as React.CSSProperties}>
       {!foco && (
       <header className="leitor-topo">
-        <Link href="/biblioteca" className="leitor-btn" title="Voltar à Biblioteca" aria-label="Voltar"><ChevronLeft size={18} /></Link>
+        <Link href={book?.idioma ? "/idiomas#biblioteca" : "/biblioteca"} className="leitor-btn" title={book?.idioma ? `Voltar a Idiomas (${book.idioma})` : "Voltar à Biblioteca"} aria-label="Voltar"><ChevronLeft size={18} /></Link>
         <div className="leitor-titulo">
           <div>{book?.title ?? "Carregando…"}</div>
           {label && <div>{label}</div>}

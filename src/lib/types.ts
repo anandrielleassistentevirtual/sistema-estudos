@@ -33,6 +33,8 @@ export interface Book {
   motivo_leitura?: "entretenimento" | "informacao" | "conhecimento" | null;
   roteiro?: Record<string, unknown> | null;
   tema?: string | null;
+  /** livro da Biblioteca de um idioma (em Idiomas); null = Biblioteca principal */
+  idioma?: string | null;
 }
 
 export interface Annotation {

@@ -31,6 +31,8 @@ export type Janela =
 export interface Lugar { mesa: Objetivo; n: number; mesaN: number }
 
 interface Ctx {
+  /** a Biblioteca de um idioma (em Idiomas); null = a Biblioteca principal */
+  idioma: string | null;
   carregado: boolean;
   livros: Book[];
   pastas: Folder[];
@@ -68,7 +70,11 @@ export const useBiblioteca = () => {
   return c;
 };
 
-export function BibliotecaDados({ children }: { children: React.ReactNode }) {
+/**
+ * `idioma`: a Biblioteca daquele idioma (só os livros e as mesas dele); sem idioma, a Biblioteca principal
+ * (os livros e as mesas que não são de nenhum idioma).
+ */
+export function BibliotecaDados({ children, idioma = null }: { children: React.ReactNode; idioma?: string | null }) {
   const [carregado, setCarregado] = useState(false);
   const [livros, setLivros] = useState<Book[]>([]);
   const [pastas, setPastas] = useState<Folder[]>([]);
@@ -89,8 +95,9 @@ export function BibliotecaDados({ children }: { children: React.ReactNode }) {
     const sb = supabase();
     const [f, b, m, i, s, a, n, ritmo] = await Promise.all([
       sb.from("folders").select("*").order("position").order("name"),
-      todas<Book>((de, ate) => sb.from("books").select("*").order("title").order("id").range(de, ate)),
-      sb.from("objetivos").select("*").order("posicao"),
+      todas<Book>((de, ate) => (idioma ? sb.from("books").select("*").eq("idioma", idioma) : sb.from("books").select("*").is("idioma", null))
+        .order("title").order("id").range(de, ate)),
+      (idioma ? sb.from("objetivos").select("*").eq("idioma", idioma) : sb.from("objetivos").select("*").is("idioma", null)).order("posicao"),
       todas<ItemObjetivo>((de, ate) => sb.from("objetivo_itens").select("*").order("posicao").order("id").range(de, ate)),
       todas<{ book_id: string; seconds: number; words: number }>((de, ate) =>
         sb.from("reading_sessions").select("book_id,seconds,words").not("book_id", "is", null).order("id").range(de, ate)).catch(() => []),
@@ -116,7 +123,7 @@ export function BibliotecaDados({ children }: { children: React.ReactNode }) {
     setCarregado(true);
     void coverUrls(lista).then(setCapas);
     void limparCacheDeLivros(lista.map((x) => x.file_path));
-  }, []);
+  }, [idioma]);
   useEffect(() => { void recarregar(); }, [recarregar]);
 
   const porId = useMemo(() => new Map(livros.map((b) => [b.id, b])), [livros]);
@@ -150,12 +157,14 @@ export function BibliotecaDados({ children }: { children: React.ReactNode }) {
       setEnviando(`Enviando ${f.name}…`);
       try {
         const novo = await uploadBook(f, pasta, (msg) => setEnviando(`${f.name}: ${msg}`));
-        if (!pasta) avisar(`“${novo.title}” entrou sem pasta. Abra a ficha do livro para escolher a pasta.`);
+        // livro de um idioma: fica na Biblioteca desse idioma (e não precisa de pasta)
+        if (idioma) await supabase().from("books").update({ idioma }).eq("id", novo.id);
+        else if (!pasta) avisar(`“${novo.title}” entrou sem pasta. Abra a ficha do livro para escolher a pasta.`);
       } catch (e) { avisar((e as Error).message); }
     }
     setEnviando(null);
     void recarregar();
-  }, [recarregar]);
+  }, [recarregar, idioma]);
 
   const ler = useCallback((b: Book) => {
     if (b.format !== "fisico") { router.push(`/ler/${b.id}`); return; }
@@ -168,7 +177,7 @@ export function BibliotecaDados({ children }: { children: React.ReactNode }) {
   }, [router, timer]);
 
   const v: Ctx = {
-    carregado, livros, pastas, mesas, itens, capas, uso, marcas, ppm, pastaDe, lugar, proximo, porId,
+    idioma, carregado, livros, pastas, mesas, itens, capas, uso, marcas, ppm, pastaDe, lugar, proximo, porId,
     recarregar, atualizar, setLivros, setMesas, setItens, setCapas, janela, abrir, aviso, avisar, enviando, enviar, ler,
   };
   return <C.Provider value={v}>{children}</C.Provider>;

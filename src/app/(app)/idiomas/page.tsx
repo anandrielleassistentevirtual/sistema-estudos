@@ -8,6 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Clock, Languages, Play, Plus, Settings2, Trash2, X } from "lucide-react";
 import { CardHead, Empty, Faixa, Indicador, Page } from "@/components/page";
 import { TabNav } from "@/components/tab-nav";
+import { BibliotecaDoIdioma } from "@/components/biblioteca-idioma";
 import { AnkiNoComputador, AnkiWebBarra, Conectar } from "@/components/anki-conta";
 import { ListeningPainel } from "@/components/listening-painel";
 import { ROTULO_LISTENING } from "@/lib/listening";
@@ -334,6 +335,9 @@ export default function Idiomas() {
         {!sel && conta && <div className="ml-auto"><AnkiWebBarra conta={conta} onMudou={load} /></div>}
       </div>
 
+      {/* a Biblioteca do idioma: os livros para aprender a língua e minerar palavras (o mesmo Plano de leitura da Biblioteca) */}
+      {sel && <BibliotecaDoIdioma key={sel.name} idioma={sel.name} />}
+
       {(modal === "idioma" || (modal && typeof modal === "object")) && (
         <LanguageModal edit={typeof modal === "object" ? modal.edit : null} existing={(langs ?? []).map((l) => l.name)}
           // baralhos vazios (0 cartões) não aparecem para escolher, a não ser que já estejam ligados
@@ -547,10 +551,12 @@ function LanguageModal({ edit, existing, baralhos, usados, onClose, onSaved }: {
       : await sb.from("languages").insert({ ...campos, position: existing.length }).select("id").single();
     if (error) return setErr(error.code === "23505" ? "Esse idioma já está cadastrado." : error.message);
     if (edit && n !== edit.name) {
-      // o tempo e a lista do MAR vão junto com o nome novo
+      // o tempo, a lista do MAR e a Biblioteca (livros e mesas) vão junto com o nome novo
       await Promise.all([
         sb.from("study_sessions").update({ language: n }).eq("language", edit.name),
         sb.from("mar_titulos").update({ idioma: n }).eq("idioma", edit.name),
+        sb.from("books").update({ idioma: n }).eq("idioma", edit.name),
+        sb.from("objetivos").update({ idioma: n }).eq("idioma", edit.name),
       ]);
     }
     onSaved((data as { id: string }).id);
