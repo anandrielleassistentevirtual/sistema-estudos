@@ -5,8 +5,10 @@
  * (sono × estudo e a última noite contra a média). O estado do envio do iPhone fica no subtítulo.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, HeartPulse, KeyRound, Settings2, X } from "lucide-react";
+import { Check, Copy, HeartPulse, KeyRound, Settings2 } from "lucide-react";
 import { CardHead, Empty, Faixa, Indicador, Page } from "@/components/page";
+import { Modal } from "@/components/modal";
+import { SaudeTabs } from "@/components/saude/saude-tabs";
 import { BarChart } from "@/components/bar-chart";
 import { FiltroPeriodo } from "@/components/filtro-periodo";
 import { Variacao } from "@/components/variacao";
@@ -122,6 +124,7 @@ export default function SaudePage() {
 
   return (
     <Page
+      tabs={<SaudeTabs />}
       title="Saúde"
       ajuda="Passos e sono do app Saúde do iPhone — o atalho manda sozinho todo dia."
       // a manchete é a origem dos dados: quando o iPhone mandou pela última vez (o resto está nos números);
@@ -436,25 +439,6 @@ function GraficoQueOcupa({ children, minimo = 96 }: { children: (altura: number)
     // a altura que sobra na tela (sem rolar) entre os números e a linha de baixo
     <div ref={ref} className="relative min-w-0" style={{ height: `clamp(${minimo + 32}px, calc(100vh - 36.5rem), 24rem)` }}>
       <div className="absolute inset-x-0 bottom-0">{children(altura)}</div>
-    </div>
-  );
-}
-
-function Modal({ title, onClose, children, largo }: { title: string; onClose: () => void; children: React.ReactNode; largo?: boolean }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", k);
-    return () => document.removeEventListener("keydown", k);
-  }, [onClose]);
-  return (
-    <div className="modal fixed inset-0 z-[62] grid place-items-center p-4" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className={`card w-full ${largo ? "max-w-2xl" : "max-w-md"} max-h-[90vh] overflow-y-auto p-5 space-y-3`}>
-        <div className="flex justify-between items-center gap-3">
-          <h2 className="modal-title">{title}</h2>
-          <button type="button" className="p-1 -m-1 rounded-md text-muted hover:text-ink hover:bg-sel" onClick={onClose} aria-label="Fechar"><X size={18} /></button>
-        </div>
-        {children}
-      </div>
     </div>
   );
 }

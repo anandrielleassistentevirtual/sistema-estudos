@@ -72,6 +72,7 @@
   --area-exercicio: #0e97b0; /* ciano: o vermelho de antes se confundia com o de alerta */
   --area-outro: #8e8e93;
   --area-sono: #5b63d3;
+  --area-alimentacao: #5c9a1a; /* verde-folha: distinto do verde-água de Idiomas */
   /* rubricas da Lectio (℣, ℟ e números dos versículos), em vermelho como nos missais */
   --rubrica: #b3261e;
   /* Quadro dos sonhos: o fundo do mosaico é quase preto nos dois temas (as fotos é que dão a cor) e o selo de "realizado" é dourado */
@@ -143,6 +144,7 @@
     --area-exercicio: #40c4dc;
     --area-outro: #8e8e93;
     --area-sono: #8b93f2;
+    --area-alimentacao: #93cf4e;
     --rubrica: #ff7a6e;
   }
 }
@@ -210,6 +212,7 @@
   --area-exercicio: #40c4dc;
   --area-outro: #8e8e93;
   --area-sono: #8b93f2;
+  --area-alimentacao: #93cf4e;
   --rubrica: #ff7a6e;
 }
 
