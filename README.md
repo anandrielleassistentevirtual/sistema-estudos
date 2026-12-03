@@ -27,6 +27,9 @@ Anki via AnkiConnect.
 | `/idiomas` | Lições texto + áudio: +1 por frase, meta de leituras, sincronização |
 | `/idiomas/playlist` | Playlist de áudios em loop; cada áudio completo conta uma escuta |
 | `/anki` | Baralhos e pendências, histórico de revisões, abrir revisão no Anki |
+| `/saude` | Passos e sono do app Saúde do iPhone (um atalho manda todo dia) |
+| `/saude/alimentacao` | Dieta flexível: o diário do dia por refeição (gramas → calorias, proteína, carboidrato, gordura, fibra), a meta calculada como no curso (déficit de ~20% ou superávit de 200–400 kcal; proteína e gordura por kg; carboidrato = o resto ÷ 4) e o peso da manhã com a média de 7 dias |
+| `/saude/alimentos` | Alimentos (valores por 100 g, da TACO ou da embalagem, com medida caseira) e receitas (ingredientes crus + peso da panela pronta) |
 
 ## Como as leituras são medidas
 
