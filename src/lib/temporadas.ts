@@ -134,9 +134,9 @@ export async function tempoPorArea(desde: string): Promise<Registros> {
   const sb = supabase();
   const [sess, leit, anki, esc] = await Promise.all([
     todas<{ day: string; seconds: number; category: string; label: string }>((de, ate) =>
-      sb.from("study_sessions").select("day,seconds,category,label").gte("day", desde).order("id").range(de, ate)),
+      sb.from("study_sessions").select("day,seconds,category,label").is("idioma_livro", null).gte("day", desde).order("id").range(de, ate)),
     todas<{ day: string; seconds: number; words: number | null; book_id: string | null; note_id: string | null; during_timer: boolean }>((de, ate) =>
-      sb.from("reading_sessions").select("day,seconds,words,book_id,note_id,during_timer").gte("day", desde).order("id").range(de, ate)),
+      sb.from("reading_sessions").select("day,seconds,words,book_id,note_id,during_timer").is("idioma_livro", null).gte("day", desde).order("id").range(de, ate)),
     ankiPorIdioma(desde),
     todas<{ dia: string; palavras: number; segundos: number }>((de, ate) =>
       sb.from("escrita_sessoes").select("dia,palavras,segundos").gte("dia", desde).order("id").range(de, ate)).catch(() => []),

@@ -10,8 +10,16 @@ import { addDays, dayKey } from "./dates";
 /**
  * Seu ritmo nos livros (palavras por minuto), o mesmo em todas as telas: a leitura de livros dos últimos
  * 30 dias; sem leitura nesse período, as últimas 200 sessões de livros. null = ainda sem dados.
+ * Os livros de idioma (Idiomas → Biblioteca) têm o ritmo deles, separado: `idioma` dá o ritmo naquela língua;
+ * sem `idioma`, só os livros comuns (a leitura de idiomas não entra nos indicadores gerais).
  */
-export async function ppmDosLivros(): Promise<number | null> {
+/** Sessões (de leitura ou do Timer) só dos livros comuns (idioma nulo) ou só dos livros de um idioma. */
+export function doIdioma<Q>(q: Q, idioma: string | null = null): Q {
+  const f = q as unknown as { eq: (c: string, v: string) => Q; is: (c: string, v: null) => Q };
+  return idioma ? f.eq("idioma_livro", idioma) : f.is("idioma_livro", null);
+}
+
+export async function ppmDosLivros(idioma: string | null = null): Promise<number | null> {
   const calc = (xs: { seconds: number; words: number }[]) => {
     const secs = xs.reduce((a, x) => a + x.seconds, 0);
     return secs > 120 ? Math.round(xs.reduce((a, x) => a + x.words, 0) / (secs / 60)) : 0;
@@ -19,10 +27,10 @@ export async function ppmDosLivros(): Promise<number | null> {
   const sb = supabase();
   const desde = dayKey(addDays(new Date(), -29));
   const ultimos30 = await todas<{ seconds: number; words: number }>((de, ate) =>
-    sb.from("reading_sessions").select("seconds,words").not("book_id", "is", null).gte("day", desde).order("id").range(de, ate)).catch(() => []);
+    doIdioma(sb.from("reading_sessions").select("seconds,words").not("book_id", "is", null), idioma).gte("day", desde).order("id").range(de, ate)).catch(() => []);
   const v = calc(ultimos30);
   if (v) return v;
-  const { data } = await sb.from("reading_sessions").select("seconds,words").not("book_id", "is", null).order("started_at", { ascending: false }).limit(200);
+  const { data } = await doIdioma(sb.from("reading_sessions").select("seconds,words").not("book_id", "is", null), idioma).order("started_at", { ascending: false }).limit(200);
   return calc((data as { seconds: number; words: number }[] | null) ?? []) || null;
 }
 

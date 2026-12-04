@@ -61,7 +61,9 @@ export default function Ler() {
     document.addEventListener("keydown", fechar);
     return () => { document.removeEventListener("pointerdown", fechar); document.removeEventListener("keydown", fechar); };
   }, [notaLivro]);
-  useEffect(() => { void ppmDosLivros().then((v) => setRitmo(v ?? 0)); }, []);
+  // o ritmo do tipo de livro: livro de idioma, o ritmo naquela língua; os outros, o ritmo geral
+  const idiomaDoLivro = book ? book.idioma ?? null : undefined;
+  useEffect(() => { if (idiomaDoLivro !== undefined) void ppmDosLivros(idiomaDoLivro).then((v) => setRitmo(v ?? 0)); }, [idiomaDoLivro]);
   const [sel, setSel] = useState<{ location: string; quote: string } | null>(null);
   const [selNote, setSelNote] = useState("");
   const [selColor, setSelColor] = useState("amarelo");

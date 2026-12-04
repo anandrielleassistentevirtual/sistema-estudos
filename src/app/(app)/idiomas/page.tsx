@@ -31,6 +31,8 @@ import { semanasDoPeriodo, usePeriodo, type Periodo } from "@/lib/periodo";
 
 interface Sess { id: string; day: string; started_at: string | null; seconds: number; language: string | null; label: string; mar_titulo_id: string | null }
 const COLUNAS_SESS = "id,day,started_at,seconds,language,label,mar_titulo_id";
+/** Rótulo da leitura dos livros da Biblioteca do idioma (no leitor ou pelo Timer): conta só aqui, nunca nos gerais. */
+const ROTULO_LEITURA = "Leitura";
 interface DiaBaralho { day: string; baralho: string; reviews: number; segundos: number; criados: number; notas_criadas: number }
 
 
@@ -51,8 +53,21 @@ export default function Idiomas() {
 
   const buscarSessoes = useCallback(() => {
     const sb = supabase();
-    return todas<Sess>((de, ate) => sb.from("study_sessions").select(COLUNAS_SESS).eq("category", "Idiomas").order("id").range(de, ate))
-      .then((l) => l.map((x) => ({ ...x, label: x.label ?? "", mar_titulo_id: x.mar_titulo_id ?? null })));
+    // a leitura dos livros de idioma entra aqui como sessões "Leitura" do idioma do livro: as do Timer (categoria
+    // Leitura com um livro de idioma) e as do leitor sem o Timer (com o Timer, o tempo já está na sessão do Timer)
+    const leituraTimer = todas<{ id: string; day: string; started_at: string | null; seconds: number; idioma_livro: string }>((de, ate) =>
+      sb.from("study_sessions").select("id,day,started_at,seconds,idioma_livro").neq("category", "Idiomas").not("idioma_livro", "is", null).order("id").range(de, ate)).catch(() => []);
+    const leituraLeitor = todas<{ id: string; day: string; started_at: string | null; seconds: number; idioma_livro: string }>((de, ate) =>
+      sb.from("reading_sessions").select("id,day,started_at,seconds,idioma_livro").eq("during_timer", false).not("idioma_livro", "is", null).order("id").range(de, ate)).catch(() => []);
+    const comoLeitura = (pre: string) => (x: { id: string; day: string; started_at: string | null; seconds: number; idioma_livro: string }): Sess =>
+      ({ id: pre + x.id, day: x.day, started_at: x.started_at, seconds: x.seconds, language: x.idioma_livro, label: ROTULO_LEITURA, mar_titulo_id: null });
+    return Promise.all([
+      todas<Sess>((de, ate) => sb.from("study_sessions").select(COLUNAS_SESS).eq("category", "Idiomas").order("id").range(de, ate)),
+      leituraTimer, leituraLeitor,
+    ]).then(([l, t, r]) => [
+      ...l.map((x) => ({ ...x, label: x.label ?? "", mar_titulo_id: x.mar_titulo_id ?? null })),
+      ...t.map(comoLeitura("t-")), ...r.map(comoLeitura("r-")),
+    ]);
   }, []);
   const load = useCallback(async () => {
     const sb = supabase();
@@ -142,8 +157,9 @@ export default function Idiomas() {
   const escutaP = soma(noP(escuta), (s) => s.seconds), escutaA = soma(noP(escuta, antDe, antAte), (s) => s.seconds);
   const aulasP = soma(noP(minhasSessoes.filter((s) => s.label === "Aulas")), (s) => s.seconds);
   const marP = soma(noP(sessoesMar), (s) => s.seconds), marA = soma(noP(sessoesMar, antDe, antAte), (s) => s.seconds);
-  // o "Timer" é o resto: o que não é Listening, Aulas nem MAR
-  const restoTimerP = timerP - escutaP - aulasP - marP;
+  const leituraP = soma(noP(minhasSessoes.filter((s) => s.label === ROTULO_LEITURA)), (s) => s.seconds);
+  // o "Timer" é o resto: o que não é Listening, Aulas, MAR nem a leitura dos livros do idioma
+  const restoTimerP = timerP - escutaP - aulasP - marP - leituraP;
   // meta semanal proporcional ao período (ex.: 5 h por semana → 10 h em duas semanas)
   const metaP = meta ? (meta * periodo.dias) / 7 : 0;
   const pctMeta = metaP ? Math.round(Math.min(1, (timerP + ankiP) / metaP) * 100) : 0;
@@ -249,6 +265,7 @@ export default function Idiomas() {
               explica={`${periodo.nome}: ${[
                 escutaP ? `Listening ${fmtDuration(escutaP)}` : null, aulasP ? `Aulas ${fmtDuration(aulasP)}` : null,
                 ankiP ? `Anki ${fmtDuration(ankiP)}` : null, marP ? `MAR ${fmtDuration(marP)}` : null,
+                leituraP ? `Leitura ${fmtDuration(leituraP)}` : null,
                 restoTimerP > 0 ? `Timer ${fmtDuration(restoTimerP)}` : null,
                 metaP ? `meta ${fmtDuration(metaP)} (${pctMeta}%)` : null,
                 `período anterior ${fmtDuration(timerA + ankiA)}`].filter(Boolean).join(" · ")}`} />

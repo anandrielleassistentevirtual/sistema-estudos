@@ -105,7 +105,7 @@ export function BibliotecaDados({ children, idioma = null }: { children: React.R
       // notas literárias escritas à mão (as que nasceram de um destaque já contam no destaque)
       todas<{ book_id: string }>((de, ate) => sb.from("notes").select("book_id").eq("kind", "literaria").not("book_id", "is", null)
         .is("annotation_id", null).order("id").range(de, ate)).catch(() => []),
-      ppmDosLivros(),
+      ppmDosLivros(idioma),
     ]);
     // "consulta" não existe mais: quem ainda estiver assim aparece como aguardando
     const lista = b.map((x) => ((x.status as string) === "consulta" ? { ...x, status: "aguardando" as const } : x));

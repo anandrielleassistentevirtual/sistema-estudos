@@ -10,7 +10,7 @@ import { ankiPorIdioma, contaComoEstudo } from "@/lib/tempo";
 import { apagarSessaoMar } from "@/lib/mar";
 import { corDaCategoria } from "@/lib/cores";
 
-interface Session { id: string; started_at: string; seconds: number; category: string; label: string; mar_titulo_id?: string | null }
+interface Session { id: string; started_at: string; seconds: number; category: string; label: string; mar_titulo_id?: string | null; idioma_livro?: string | null }
 
 export default function TimerPage() {
   const t = useTimer();
@@ -23,7 +23,7 @@ export default function TimerPage() {
     const hoje = dayKey();
     const [sess, leit, a] = await Promise.all([
       sb.from("study_sessions").select("*").eq("day", hoje).order("started_at", { ascending: false }),
-      sb.from("reading_sessions").select("seconds,during_timer,note_id").eq("day", hoje),
+      sb.from("reading_sessions").select("seconds,during_timer,note_id").is("idioma_livro", null).eq("day", hoje),
       ankiPorIdioma(hoje),
     ]);
     setToday((sess.data as Session[]) ?? []);
@@ -53,7 +53,8 @@ export default function TimerPage() {
     void load();
   }, [t.lastSaved]);
 
-  const contadas = today.filter((s) => contaComoEstudo(s.label, extras.ankiWeb, s.category));
+  // a leitura de um livro de idioma conta só em Idiomas (aparece na lista, mas fora do total geral)
+  const contadas = today.filter((s) => !s.idioma_livro && contaComoEstudo(s.label, extras.ankiWeb, s.category));
   const byCat = contadas.reduce<Record<string, number>>((a, s) => ((a[s.category] = (a[s.category] ?? 0) + s.seconds), a), {});
   if (extras.leitura) byCat.Leitura = (byCat.Leitura ?? 0) + extras.leitura;
   if (extras.estudosLeitor) byCat.Estudos = (byCat.Estudos ?? 0) + extras.estudosLeitor;
@@ -132,7 +133,9 @@ export default function TimerPage() {
               <li key={s.id} className={`${LINHA} group`}>
                 {bolinha(corDaCategoria(s.category))}
                 <span className="text-faint tabular-nums">{hora(s.started_at)}</span>
-                <span className="truncate" title={s.label || s.category}>{s.label || s.category}</span>
+                <span className="truncate" title={s.idioma_livro ? `${s.label || s.category} — conta só em Idiomas (${s.idioma_livro})` : s.label || s.category}>
+                  {s.label || s.category}{s.idioma_livro && <span className="text-faint"> · só em Idiomas</span>}
+                </span>
                 {/* a lixeira fica antes da duração, para as durações formarem uma coluna só */}
                 <span className="flex items-center gap-2">
                   <button className="p-1 -m-1 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 text-faint hover:text-critical" title="Apagar" aria-label="Apagar sessão"
