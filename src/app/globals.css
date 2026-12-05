@@ -541,6 +541,15 @@ body {
 .reading-page p { margin: 0 0 0.8em; text-indent: 0; line-height: inherit; text-align: inherit; }
 .reading-page h1, .reading-page h2, .reading-page h3 { text-align: left; line-height: 1.25; }
 .reading-page li { line-height: inherit; }
+/* Poema: cada verso na sua linha, alinhado à esquerda (nunca justificado nem hifenizado), com o recuo que o poeta deu
+   (cada espaço do começo ≈ uma letra) e os vãos de dentro do verso; o verso que não cabe quebra com recuo pendente */
+.reading-page .poema { margin: 0 0 1.15em; padding-left: min(1.6em, 5%); text-align: left; hyphens: manual; -webkit-hyphens: manual; }
+.reading-page .poema .verso {
+  padding-left: calc(1.6em + min(var(--recuo, 0) * .5em, 45%)); text-indent: -1.6em;
+  white-space: pre-wrap; overflow-wrap: break-word;
+}
+.reading-page .poema .poema-vao { height: .75em; }
+.reading-page blockquote > .poema { padding-left: 0; margin: 0; }
 }
 
 /* iPhone: respeita o entalhe e a barra de início quando aberto como app */
@@ -951,7 +960,7 @@ button.termo-ref { font: inherit; color: inherit; padding: 0; background: none; 
 .reading-page[data-margem] .margem-texto { border-radius: 10px; transition: background-color .2s ease, box-shadow .2s ease; }
 .reading-page[data-margem] .margem-col {
   padding: .15rem 0 .9rem; display: flex; flex-direction: column; cursor: text;
-  font-family: var(--font-sans), system-ui, sans-serif; font-size: max(12.5px, .78em); line-height: 1.5;
+  font-family: var(--font-sans), system-ui, sans-serif; font-size: clamp(12.5px, .78em, 15px); line-height: 1.5;
   text-align: left; hyphens: manual;
 }
 /* o rótulo no alto da margem: diz onde escrever e quanto já foi escrito */

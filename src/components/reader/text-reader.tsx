@@ -1,5 +1,5 @@
 "use client";
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { forwardRef, Fragment, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -29,7 +29,7 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
   const { texto: corpoDoTexto, verbetes } = useMemo(() => (props.format === "md" && text ? separarGlossario(text) : { texto: text, verbetes: new Map() }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [text]);
-  const { pages, toc } = useMemo(() => (corpoDoTexto === null ? { pages: [], toc: [] as TocItem[] } : paginar(corpoDoTexto, props.format === "md")),
+  const { pages, toc, versos } = useMemo(() => (corpoDoTexto === null ? { pages: [], toc: [] as TocItem[], versos: new Set<string>() } : paginar(corpoDoTexto, props.format === "md")),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [corpoDoTexto]);
 
@@ -166,13 +166,37 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
       {marcarTermos(prepararTermos(prepararMd(aplicarLigacoes(texto, ligacoes)), verbetes), formas)}
     </ReactMarkdown>
   );
+  // verso de Markdown: cada linha é lida sozinha (sem virar lista, título ou parágrafo)
+  const componentesVerso = useMemo(() => ({ ...componentesMd, p: ({ children }: { children?: React.ReactNode }) => <>{children}</> }), [componentesMd]);
+  const versoMd = (linha: string) => (
+    <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={modoFoco === "frase" ? [rehypeFrases] : []} components={componentesVerso}>
+      {linha.replace(/\\$/, "").replace(/^(\d+)([.)])(\s)/, "$1\\$2$3").replace(/^([-*+#])/, "\\$1")}
+    </ReactMarkdown>
+  );
+  const poemaMd = (p: string, key: React.Key) =>
+    poema(marcarTermos(prepararTermos(prepararMd(aplicarLigacoes(p, ligacoes)), verbetes), formas), key, true, versoMd);
+  /** a página de Markdown: a prosa junta (listas e notas continuam inteiras) e cada estrofe à parte, verso a verso */
+  const paginaMd = (texto: string) => {
+    const ps = texto.split("\n\n");
+    if (!ps.some((p) => versos.has(p))) return md(texto);
+    const out: React.ReactNode[] = [];
+    let prosa: string[] = [];
+    const solta = () => { if (prosa.length) { out.push(<Fragment key={out.length}>{md(prosa.join("\n\n"))}</Fragment>); prosa = []; } };
+    for (const p of ps) {
+      if (versos.has(p)) { solta(); out.push(poemaMd(p, out.length)); } else prosa.push(p);
+    }
+    solta();
+    return out;
+  };
+  const htmlTxt = (s: string) => chamadasTxt(highlight((modoFoco === "frase" ? frasesHtml : (x: string) => x)(escape(s)), marks.map((m) => ({ ...m, quote: escape(m.quote) }))));
   const txt = (p: string, i: number) => {
+    if (versos.has(p)) return poema(aplicarLigacoes(p, ligacoes), i, false, (l) => <span dangerouslySetInnerHTML={{ __html: htmlTxt(l) }} />);
     const h = p.match(/^(#{1,3})\s+(.+?)\s*#*$/);
     if (h) {
       const Tag = (["h1", "h2", "h3"] as const)[h[1].length - 1];
       return <Tag key={i} style={{ textAlign: "left" }}>{h[2]}</Tag>;
     }
-    return <p key={i} dangerouslySetInnerHTML={{ __html: chamadasTxt(highlight((modoFoco === "frase" ? frasesHtml : (x: string) => x)(escape(aplicarLigacoes(p, ligacoes))), marks.map((m) => ({ ...m, quote: escape(m.quote) })))) }} />;
+    return <p key={i} dangerouslySetInnerHTML={{ __html: htmlTxt(aplicarLigacoes(p, ligacoes)) }} />;
   };
   // o texto da página só é refeito quando a página ou os destaques mudam: qualquer outra atualização da tela
   // (a barra de anotação abrindo, o relógio…) reaproveita os mesmos parágrafos, sem apagar a seleção
@@ -196,7 +220,7 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
         const k = ks[i];
         return (
           <div key={`${i}:${k}`} className="margem-linha">
-            <div className="margem-texto">{props.format === "md" ? md(p) : txt(p, i)}</div>
+            <div className="margem-texto">{props.format === "md" ? (versos.has(p) ? poemaMd(p, i) : md(p)) : txt(p, i)}</div>
             <div className="margem-col" onMouseDown={(e) => {
               // clique na coluna fora da caixa de texto (bordas, folga): o cursor vai para o fim da nota
               const ta = (e.currentTarget as HTMLElement).querySelector("textarea");
@@ -217,8 +241,8 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
         );
       });
     }
-    return props.format === "md" ? md(current.text) : current.text.split("\n\n").map(txt);
-  }, [current, marks, props.format, ligacoes, verbetes, formas, modoFoco, comMargem, margens, chaves, page, nNotas]); // eslint-disable-line react-hooks/exhaustive-deps
+    return props.format === "md" ? paginaMd(current.text) : current.text.split("\n\n").map(txt);
+  }, [current, versos, marks, props.format, ligacoes, verbetes, formas, modoFoco, comMargem, margens, chaves, page, nNotas]); // eslint-disable-line react-hooks/exhaustive-deps
   const sobre = useRef("");
   /** o mouse sobre uma marca: as notas dela e das marcas por fora (trechos que se sobrepõem) */
   const notaSobre = useRef("");
@@ -293,6 +317,26 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
     </div>
   );
 });
+
+/**
+ * Uma estrofe: cada verso na sua linha, com o recuo que o poeta deu (os espaços do começo) e os vãos de dentro
+ * do verso (poesia moderna, concreta). Verso longo demais quebra com recuo pendente, como nos livros de poesia.
+ */
+function poema(p: string, key: React.Key, md: boolean, verso: (linha: string) => React.ReactNode) {
+  let ls = p.split("\n");
+  const citacao = md && ls.every((l) => /^\s*>/.test(l));
+  if (citacao) ls = ls.map((l) => l.replace(/^\s*>[ \t]?/, ""));
+  const corpo = ls.map((l, k) => {
+    const recuo = /^[^\S\n]*/.exec(l)![0];
+    const t = l.slice(recuo.length).replace(/\s+$/, "");
+    if (!t) return <div key={k} className="poema-vao" aria-hidden />;
+    const n = recuo.replace(/\t/g, "    ").length;
+    return <div key={k} className="verso" style={n ? ({ "--recuo": n } as React.CSSProperties) : undefined}>{verso(t)}</div>;
+  });
+  return citacao
+    ? <blockquote key={key}><div className="poema">{corpo}</div></blockquote>
+    : <div key={key} className="poema">{corpo}</div>;
+}
 
 function escape(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
