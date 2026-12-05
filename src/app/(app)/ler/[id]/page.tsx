@@ -62,7 +62,9 @@ export default function Ler() {
     document.addEventListener("keydown", fechar);
     return () => { document.removeEventListener("pointerdown", fechar); document.removeEventListener("keydown", fechar); };
   }, [notaLivro]);
-  useEffect(() => { void ppmDosLivros().then((v) => setRitmo(v ?? 0)); }, []);
+  // o ritmo do tipo de livro: livro de idioma, o ritmo naquela língua; os outros, o ritmo geral
+  const idiomaDoLivro = book ? book.idioma ?? null : undefined;
+  useEffect(() => { if (idiomaDoLivro !== undefined) void ppmDosLivros(idiomaDoLivro).then((v) => setRitmo(v ?? 0)); }, [idiomaDoLivro]);
   const [sel, setSel] = useState<{ location: string; quote: string } | null>(null);
   const [selNote, setSelNote] = useState("");
   const [selColor, setSelColor] = useState("amarelo");
@@ -180,13 +182,13 @@ export default function Ler() {
     if (error) setToast(`Não consegui salvar o destaque: ${error.message}`);
     if (data) {
       setAnns((a) => [...a, data as Annotation]);
-      // todo destaque vira nota literária na Inbox do Zettelkasten
+      // todo destaque vira uma marca do livro, à espera de ser processada em Notas › Livros
       if (book) {
         void literaryFromHighlight({
           bookId: book.id, bookTitle: book.title, annotationId: (data as Annotation).id,
           quote: sel.quote, note: selNote, location: sel.location,
         });
-        setToast("Destaque salvo — e enviado para a Inbox das notas.");
+        setToast("Destaque salvo. Ele espera por você em Notas › Livros.");
       }
     }
     setSel(null);
@@ -247,7 +249,7 @@ export default function Ler() {
     <div ref={raiz} className="leitor fixed inset-0 z-20 flex flex-col pt-safe pb-safe" style={{ background: t.bg, color: t.fg, "--l-bg": t.bg, "--l-fg": t.fg, "--leitor-area": "var(--area-leitura)" } as React.CSSProperties}>
       {!foco && (
       <header className="leitor-topo">
-        <Link href="/biblioteca" className="leitor-btn leitor-redondo" title="Voltar à Biblioteca" aria-label="Voltar"><ChevronLeft size={18} /></Link>
+        <Link href={book?.idioma ? "/idiomas#biblioteca" : "/biblioteca"} className="leitor-btn leitor-redondo" title={book?.idioma ? `Voltar a Idiomas (${book.idioma})` : "Voltar à Biblioteca"} aria-label="Voltar"><ChevronLeft size={18} /></Link>
         <div className="leitor-titulo">
           <div>{book?.title ?? "Carregando…"}</div>
           {label && <div>{label}</div>}

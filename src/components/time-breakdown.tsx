@@ -35,8 +35,8 @@ export function TimeBreakdown({ compacto = false, periodo }: { compacto?: boolea
     const from = carregarDesde;
     const sb = supabase();
     void Promise.all([
-      todas<Sess>((de, ate) => sb.from("study_sessions").select("day,seconds,category,language,note_id,label").gte("day", from).order("id").range(de, ate)),
-      todas<Read>((de, ate) => sb.from("reading_sessions").select("day,seconds,during_timer,note_id").gte("day", from).order("id").range(de, ate)),
+      todas<Sess>((de, ate) => sb.from("study_sessions").select("day,seconds,category,language,note_id,label").is("idioma_livro", null).gte("day", from).order("id").range(de, ate)),
+      todas<Read>((de, ate) => sb.from("reading_sessions").select("day,seconds,during_timer,note_id").is("idioma_livro", null).gte("day", from).order("id").range(de, ate)),
       todas<{ id: string; course: string }>((de, ate) => sb.from("notes").select("id,course").eq("kind", "estudo").order("id").range(de, ate)),
       ankiPorIdioma(from),
     ]).then(([s, r, n, a]) => {

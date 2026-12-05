@@ -22,7 +22,9 @@ export async function POST(req: Request) {
     return texto("Não consegui ler o que o atalho mandou. Confira se o corpo da solicitação é JSON.", 400);
   }
   if (req.headers.get("content-length") && Number(req.headers.get("content-length")) > 2_000_000) return texto("Envio grande demais.", 413);
-  const chave = String(corpo.chave ?? "").trim();
+  // a chave pode vir no corpo (campo "chave") ou no próprio endereço (…/api/saude?chave=…): no atalho, colar o
+  // endereço já com a chave dispensa um campo
+  const chave = String(corpo.chave ?? new URL(req.url).searchParams.get("chave") ?? "").trim();
   if (!/^[0-9a-f]{48}$/.test(chave)) return texto("Chave ausente ou incompleta. Copie de novo a chave em Saúde → Conectar o iPhone.", 401);
 
   const { dias, resumo, avisos } = lerEnvio(corpo);

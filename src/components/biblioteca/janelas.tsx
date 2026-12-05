@@ -209,7 +209,7 @@ function Paginas({ pages, setPages, current, setCurrent, wpp, setWpp, obrigatori
 }
 
 function LivroFisico({ pasta, onClose }: { pasta: string | null; onClose: () => void }) {
-  const { pastas, setLivros } = useBiblioteca();
+  const { pastas, setLivros, idioma } = useBiblioteca();
   const [f, setF] = useState({ title: "", author: "", folder_id: pasta ?? "" });
   const [pages, setPages] = useState(""), [current, setCurrent] = useState(""), [wpp, setWpp] = useState("300");
   const [err, setErr] = useState<string | null>(null);
@@ -218,7 +218,8 @@ function LivroFisico({ pasta, onClose }: { pasta: string | null; onClose: () => 
     e.preventDefault();
     setBusy(true);
     try {
-      const b = await addPhysicalBook({ title: f.title.trim(), author: f.author.trim(), total_pages: Number(pages) || 0, current_page: Number(current) || 0, words_per_page: Number(wpp) || 300, folder_id: f.folder_id || null });
+      let b = await addPhysicalBook({ title: f.title.trim(), author: f.author.trim(), total_pages: Number(pages) || 0, current_page: Number(current) || 0, words_per_page: Number(wpp) || 300, folder_id: f.folder_id || null });
+      if (idioma) { await supabase().from("books").update({ idioma }).eq("id", b.id); b = { ...b, idioma }; }
       setLivros((all) => [...all, b]);
       onClose();
     } catch (x) { setErr((x as Error).message); setBusy(false); }
@@ -295,7 +296,7 @@ function PastaJanela({ edit, pai, onClose }: { edit?: Folder; pai: string | null
 /* ───────────── mesas ───────────── */
 
 function MesaJanela({ edit, onClose }: { edit?: Objetivo; onClose: () => void }) {
-  const { mesas, setMesas, recarregar } = useBiblioteca();
+  const { mesas, setMesas, recarregar, idioma } = useBiblioteca();
   const [t, setT] = useState(edit?.titulo ?? "");
   const [d, setD] = useState(edit?.descricao ?? "");
   async function salvar(e: React.FormEvent) {
@@ -306,7 +307,7 @@ function MesaJanela({ edit, onClose }: { edit?: Objetivo; onClose: () => void })
       setMesas((l) => l.map((x) => (x.id === edit.id ? { ...x, titulo: t.trim(), descricao: d.trim() } : x)));
       await sb.from("objetivos").update({ titulo: t.trim(), descricao: d.trim() }).eq("id", edit.id);
     } else {
-      await sb.from("objetivos").insert({ titulo: t.trim(), descricao: d.trim(), posicao: mesas.length });
+      await sb.from("objetivos").insert({ titulo: t.trim(), descricao: d.trim(), posicao: mesas.length, idioma });
       void recarregar();
     }
     onClose();
@@ -326,7 +327,7 @@ function MesaJanela({ edit, onClose }: { edit?: Objetivo; onClose: () => void })
 }
 
 function ColarLista({ onClose }: { onClose: () => void }) {
-  const { livros, mesas, recarregar } = useBiblioteca();
+  const { livros, mesas, recarregar, idioma } = useBiblioteca();
   const [texto, setTexto] = useState("");
   const [salvando, setSalvando] = useState(false);
   // só entram livros que já estão na biblioteca; mesa sem nenhum deles não é criada
@@ -341,7 +342,7 @@ function ColarLista({ onClose }: { onClose: () => void }) {
     setSalvando(true);
     const sb = supabase();
     for (const [k, m] of validas.entries()) {
-      const { data } = await sb.from("objetivos").insert({ titulo: m.titulo, posicao: mesas.length + k }).select("id").single();
+      const { data } = await sb.from("objetivos").insert({ titulo: m.titulo, posicao: mesas.length + k, idioma }).select("id").single();
       const oid = (data as { id: string } | null)?.id;
       if (!oid) continue;
       await sb.from("objetivo_itens").insert(m.itens.map((i, p) => ({

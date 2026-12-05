@@ -5,8 +5,10 @@
  * (sono × estudo e a última noite contra a média). O estado do envio do iPhone fica no subtítulo.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, HeartPulse, KeyRound, Settings2, X } from "lucide-react";
+import { Check, Copy, HeartPulse, KeyRound, Settings2 } from "lucide-react";
 import { CardHead, Empty, Faixa, Indicador, Page } from "@/components/page";
+import { Modal } from "@/components/modal";
+import { SaudeTabs } from "@/components/saude/saude-tabs";
 import { BarChart } from "@/components/bar-chart";
 import { FiltroPeriodo } from "@/components/filtro-periodo";
 import { Variacao } from "@/components/variacao";
@@ -122,6 +124,7 @@ export default function SaudePage() {
 
   return (
     <Page
+      tabs={<SaudeTabs />}
       title="Saúde"
       ajuda="Passos e sono do app Saúde do iPhone — o atalho manda sozinho todo dia."
       // a manchete é a origem dos dados: quando o iPhone mandou pela última vez (o resto está nos números);
@@ -341,8 +344,8 @@ function Conectar({ chave, onFechar }: { chave: ChaveSaude | null; onFechar: () 
           <h3 className="font-medium mb-1">1. A chave</h3>
           {nova ? (
             <div className="space-y-2">
-              <p className="text-muted">Copie agora: ela não aparece de novo (se perder, é só gerar outra).</p>
-              <Copiar texto={nova} rotulo="a chave" />
+              <p className="text-muted">Copie agora o <b className="text-ink">endereço com a chave</b> e cole no “Obter conteúdo de” do atalho (ele não aparece de novo; se perder, é só gerar outra):</p>
+              <Copiar texto={`${ENDERECO_SAUDE}?chave=${nova}`} rotulo="o endereço com a chave" />
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-3">
@@ -351,29 +354,25 @@ function Conectar({ chave, onFechar }: { chave: ChaveSaude | null; onFechar: () 
             </div>
           )}
           {erro && <p className="text-sm" style={{ color: "var(--critical)" }}>{erro}</p>}
-          <div className="mt-2"><p className="text-muted mb-1">O endereço:</p><Copiar texto={ENDERECO_SAUDE} rotulo="o endereço" /></div>
+          {!nova && <p className="text-muted mt-2">Ao gerar, aparece o endereço do atalho já com a chave dentro: é só copiar e colar.</p>}
           <p className="text-xs text-faint mt-1">Dica: abra esta página no iPhone para copiar e colar direto no atalho.</p>
         </li>
         <li>
           <h3 className="font-medium mb-1">2. O atalho (uma vez só)</h3>
           <p className="text-muted mb-1.5">No iPhone, app <b className="text-ink">Atalhos</b> → <b className="text-ink">+</b> → dê o nome <b className="text-ink">Enviar Saúde</b> e adicione estas ações, nesta ordem:</p>
           <ol className="list-decimal pl-5 space-y-1.5">
-            <li><b>Buscar Amostras de Saúde</b>: Tipo → <b>Passos</b>; filtro <b>Data de Início</b> · <b>está nos últimos</b> · <b>7 dias</b>; <b>Agrupar por</b> → <b>Dia</b>.</li>
-            <li><b>Obter Detalhes das Amostras de Saúde</b> → <b>Valor</b>.</li>
-            <li><b>Obter Detalhes das Amostras de Saúde</b> → <b>Data de Início</b>. Toque na entrada (em azul) e escolha as amostras da ação 1.</li>
-            <li><b>Buscar Amostras de Saúde</b>: Tipo → <b>Análise do Sono</b>; filtro <b>Data de Início</b> · <b>está nos últimos</b> · <b>7 dias</b>; sem limite.</li>
-            <li>Três vezes <b>Obter Detalhes das Amostras de Saúde</b>, sempre com a entrada nas amostras da ação 4: <b>Valor</b>, <b>Data de Início</b> e <b>Data de Término</b>.</li>
+            <li><b>Buscar Amostras de Saúde</b> (não “Registrar”, que grava no Saúde): Tipo <b>Passos</b>; <b>Data de Início está nos últimos 7 dias</b>; <b>Agrupar por: Dia</b>. Apague (⊖) outros filtros que vierem juntos.</li>
+            <li>Outra <b>Buscar Amostras de Saúde</b>: Tipo <b>Sono</b>; <b>Data de Início está nos últimos 7 dias</b>. Apague (⊖) outros filtros.</li>
             <li>
-              <b>Obter Conteúdo do URL</b>: cole o endereço; em <b>Mostrar Mais</b>: Método <b>POST</b>, Corpo da Solicitação <b>JSON</b>, com 6 campos do tipo <b>Texto</b>:
+              <b>Obter conteúdo de</b>: cole o <b>endereço com a chave</b> (passo 1); Método <b>POST</b>; Pedir Corpo <b>JSON</b>, com 5 campos de <b>Texto</b>:
               <ul className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-[13px]">
-                <code>chave</code><span className="text-muted">a chave (colada)</span>
-                <code>passos</code><span className="text-muted">o resultado da ação 2 (Valor)</span>
-                <code>passos_datas</code><span className="text-muted">o resultado da ação 3 (Data de Início)</span>
-                <code>sono</code><span className="text-muted">o Valor das amostras de sono (ação 5)</span>
-                <code>sono_inicio</code><span className="text-muted">a Data de Início das amostras de sono</span>
-                <code>sono_fim</code><span className="text-muted">a Data de Término das amostras de sono</span>
+                <code>passos</code><span className="text-muted">Amostras de Saúde da busca de <b>Passos</b>, em <b>Valor</b></span>
+                <code>passos_datas</code><span className="text-muted">a mesma, em <b>Data de Início</b></span>
+                <code>sono</code><span className="text-muted">Amostras de Saúde da busca de <b>Sono</b>, em <b>Valor</b></span>
+                <code>sono_inicio</code><span className="text-muted">a mesma, em <b>Data de Início</b></span>
+                <code>sono_fim</code><span className="text-muted">a mesma, em <b>Data de Término</b></span>
               </ul>
-              <span className="text-xs text-faint">Para pôr o resultado de uma ação num campo: toque no campo → <b>Selecionar Variável</b> → toque na saída da ação.</span>
+              <span className="text-xs text-faint">Em cada campo: toque em “Texto” → na faixa acima do teclado, toque em <b>Selecionar Variável</b> → toque no título da busca certa (passos ou sono). Aparece um quadradinho azul “Amostras de Saúde” no campo: toque nele e escolha <b>Valor</b>, <b>Data de Início</b> ou <b>Data de Término</b>.</span>
             </li>
             <li><b>Mostrar Resultado</b> (opcional): ao rodar à mão, aparece “Recebido: passos de 6 dias e 6 noites de sono…”.</li>
           </ol>
@@ -436,25 +435,6 @@ function GraficoQueOcupa({ children, minimo = 96 }: { children: (altura: number)
     // a altura que sobra na tela (sem rolar) entre os números e a linha de baixo
     <div ref={ref} className="relative min-w-0" style={{ height: `clamp(${minimo + 32}px, calc(100vh - 36.5rem), 24rem)` }}>
       <div className="absolute inset-x-0 bottom-0">{children(altura)}</div>
-    </div>
-  );
-}
-
-function Modal({ title, onClose, children, largo }: { title: string; onClose: () => void; children: React.ReactNode; largo?: boolean }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", k);
-    return () => document.removeEventListener("keydown", k);
-  }, [onClose]);
-  return (
-    <div className="modal fixed inset-0 z-[62] grid place-items-center p-4" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className={`card w-full ${largo ? "max-w-2xl" : "max-w-md"} max-h-[90vh] overflow-y-auto p-5 space-y-3`}>
-        <div className="flex justify-between items-center gap-3">
-          <h2 className="modal-title">{title}</h2>
-          <button type="button" className="p-1 -m-1 rounded-md text-muted hover:text-ink hover:bg-sel" onClick={onClose} aria-label="Fechar"><X size={18} /></button>
-        </div>
-        {children}
-      </div>
     </div>
   );
 }

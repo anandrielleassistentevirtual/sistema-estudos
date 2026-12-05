@@ -975,7 +975,7 @@ function Consulta({ refs, onInserir }: { refs: Referencia[]; onInserir: (txt: st
               return (
                 <div key={n.id} className="rounded-lg border border-line p-2.5 hover:bg-surface-2/50">
                   <div className="text-[11px] text-faint flex justify-between gap-2">
-                    <span className="truncate">{n.kind === "atomica" ? "Nota atômica" : l ? `${l.author ? `${l.author} — ` : ""}${l.title}` : "Nota literária"}</span>
+                    <span className="truncate">{n.kind === "atomica" ? "Cartão do fichário" : l ? `${l.author ? `${l.author} — ` : ""}${l.title}` : "Nota literária"}</span>
                   </div>
                   <div className="text-[13px] mt-0.5">{n.title}</div>
                   {texto && (

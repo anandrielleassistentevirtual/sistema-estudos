@@ -33,6 +33,8 @@ export interface Book {
   motivo_leitura?: "entretenimento" | "informacao" | "conhecimento" | null;
   roteiro?: Record<string, unknown> | null;
   tema?: string | null;
+  /** livro da Biblioteca de um idioma (em Idiomas); null = Biblioteca principal */
+  idioma?: string | null;
 }
 
 export interface Annotation {
@@ -58,6 +60,8 @@ export interface Note {
   created_at: string;
   updated_at: string;
   book_id?: string | null;
+  /** marca ou cartão que veio de uma aula (a transcrição dos Estudos) */
+  aula_id?: string | null;
   annotation_id?: string | null;
   status?: NoteStatus | null;
   quote?: string;
@@ -66,6 +70,10 @@ export interface Note {
   source_id?: string | null;
   concluded_at?: string | null;
   completed_at?: string | null;
+  /** cartão do Fichário: posição na caixa (1, 1a, 1b, 1a1…) */
+  numero?: string | null;
+  /** cartão do Fichário: a cor da tinta */
+  tinta?: string | null;
 }
 
 export const STATUS_LABEL: Record<BookStatus, string> = {

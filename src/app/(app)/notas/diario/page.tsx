@@ -93,7 +93,7 @@ export default function Diario() {
       )}
 
       {total > 0 && (
-        // o mesmo esqueleto das Literárias: a busca e o índice à esquerda, as orações à direita
+        // o mesmo esqueleto de Notas › Livros: a busca e o índice à esquerda, as orações à direita
         <div className="grade-indice">
           <aside className="lg:sticky lg:top-4 h-fit space-y-2 min-w-0">
             <label className="input flex items-center gap-2" title="Buscar palavra, oração ou passagem (ex.: Lc 17)">

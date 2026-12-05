@@ -47,7 +47,7 @@ export default function Dashboard() {
   useEffect(() => {
     const desde = dayKey(addDays(new Date(), -29));
     void todas<{ seconds: number; words: number; book_id: string | null; note_id: string | null }>((de, ate) =>
-      supabase().from("reading_sessions").select("seconds,words,book_id,note_id").gte("day", desde).order("id").range(de, ate))
+      supabase().from("reading_sessions").select("seconds,words,book_id,note_id").is("idioma_livro", null).gte("day", desde).order("id").range(de, ate))
       .then((xs) => {
         const calc = (l: typeof xs) => {
           const secs = l.reduce((a, x) => a + x.seconds, 0);
