@@ -15,6 +15,8 @@ export const EpubReader = forwardRef<ReaderHandle, ReaderProps>(function EpubRea
   const sectionWords = useRef<number[] | null>(null);
   const pos = useRef<Pos | null>(null);
   const drawn = useRef<Set<string>>(new Set());
+  /** o fundo em que os destaques foram desenhados (claro ou escuro): mudou o tema, redesenha */
+  const drawnEscuro = useRef<boolean | null>(null);
   /** capítulos abertos (iframes) e o desligar do realce da frase em cada um */
   const docsFoco = useRef<Map<Document, (() => void) | null>>(new Map());
   const cb = useRef(props);
@@ -32,7 +34,12 @@ export const EpubReader = forwardRef<ReaderHandle, ReaderProps>(function EpubRea
     let b: any;
     (async () => {
       const ePub = (await import("epubjs")).default;
-      b = ePub(await props.data.arrayBuffer());
+      const dados = await props.data.arrayBuffer();
+      // desmontado enquanto carregava (ou outro livro chegou): não monta um segundo leitor por baixo do primeiro
+      if (cancelled) return;
+      drawn.current.clear();
+      drawnEscuro.current = null;
+      b = ePub(dados);
       book.current = b;
       r = b.renderTo(el.current!, { width: "100%", height: "100%", spread: "none", flow: "paginated", allowScriptedContent: false });
       rendition.current = r;
@@ -306,6 +313,7 @@ export const EpubReader = forwardRef<ReaderHandle, ReaderProps>(function EpubRea
   }
   useEffect(() => {
     applyPrefs();
+    drawAnnotations();
     for (const d of docsFoco.current.keys()) { try { aplicarFoco(d); } catch {} }
     // a coluna muda de largura com o zoom: o leitor refaz as páginas
     try { rendition.current?.resize?.(); } catch {}
@@ -314,14 +322,22 @@ export const EpubReader = forwardRef<ReaderHandle, ReaderProps>(function EpubRea
   function drawAnnotations() {
     const r = rendition.current;
     if (!r) return;
+    // fundo escuro: "multiplicar" apagaria a cor contra o fundo; lá a cor clareia (screen) e fica mais forte
+    const escuro = fundoEscuro(themeColors(cb.current.prefs.theme).bg);
+    if (drawnEscuro.current !== null && drawnEscuro.current !== escuro) {
+      const todas = (r.annotations as any)._annotations ?? {};
+      for (const x of Object.values(todas) as any[]) { try { r.annotations.remove(x.cfiRange, "highlight"); } catch {} }
+      drawn.current.clear();
+    }
+    drawnEscuro.current = escuro;
     const ids = new Set(cb.current.annotations.map((a) => a.id));
     for (const a of cb.current.annotations) {
       if (drawn.current.has(a.id)) continue;
       try {
         r.annotations.highlight(a.location, { id: a.id }, () => cb.current.onAnnotationClick(a.id), "hl", {
           fill: HL_COLORS[a.color] ?? HL_COLORS.amarelo,
-          "fill-opacity": "0.3",
-          "mix-blend-mode": "multiply",
+          "fill-opacity": escuro ? "0.42" : "0.3",
+          "mix-blend-mode": escuro ? "screen" : "multiply",
         });
         drawn.current.add(a.id);
       } catch {}
@@ -348,3 +364,11 @@ export const EpubReader = forwardRef<ReaderHandle, ReaderProps>(function EpubRea
     </div>
   );
 });
+
+/** fundo escuro (luminância baixa) */
+function fundoEscuro(hex: string) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex);
+  if (!m) return false;
+  const [r, g, b] = m.slice(1).map((x) => parseInt(x, 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.4;
+}

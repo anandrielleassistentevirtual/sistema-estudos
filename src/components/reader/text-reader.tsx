@@ -9,6 +9,7 @@ import { chamadasTxt, extrairNotas, prepararMd } from "./notas-do-livro";
 import { aplicarLigacoes, ligarNotas } from "./notas-auto";
 import { coresDoFoco, cssDoFoco, frasesHtml, rehypeFrases, temMouse } from "./foco-trecho";
 import { MargemNota } from "./margem-nota";
+import { marcarHtml, rehypeDestaques } from "./destaques";
 import { carregarMargens, chavesDasPaginas, levaMargem, type Margem } from "@/lib/margens";
 import { chaveTermo, formasDosTermos, marcarTermos, prepararTermos, separarGlossario, termoDoHref } from "./glossario";
 
@@ -161,15 +162,17 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
         ? <span className="termo-ref" data-termo={termoDoHref(href) ?? ""} role="button" tabIndex={0}>{children}</span>
         : <a href={href} {...p}>{children}</a>),
   }), []);
+  // as frases do foco primeiro; os destaques depois, dentro delas (a marca pode atravessar frases)
+  const plugins = useMemo(() => [...(modoFoco === "frase" ? [rehypeFrases] : []), ...(marks.length ? [[rehypeDestaques, marks] as [typeof rehypeDestaques, typeof marks]] : [])], [modoFoco, marks]);
   const md = (texto: string) => (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={modoFoco === "frase" ? [rehypeFrases] : []} components={componentesMd}>
+    <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={plugins} components={componentesMd}>
       {marcarTermos(prepararTermos(prepararMd(aplicarLigacoes(texto, ligacoes)), verbetes), formas)}
     </ReactMarkdown>
   );
   // verso de Markdown: cada linha é lida sozinha (sem virar lista, título ou parágrafo)
   const componentesVerso = useMemo(() => ({ ...componentesMd, p: ({ children }: { children?: React.ReactNode }) => <>{children}</> }), [componentesMd]);
   const versoMd = (linha: string) => (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={modoFoco === "frase" ? [rehypeFrases] : []} components={componentesVerso}>
+    <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={plugins} components={componentesVerso}>
       {linha.replace(/\\$/, "").replace(/^(\d+)([.)])(\s)/, "$1\\$2$3").replace(/^([-*+#])/, "\\$1")}
     </ReactMarkdown>
   );
@@ -188,7 +191,7 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
     solta();
     return out;
   };
-  const htmlTxt = (s: string) => chamadasTxt(highlight((modoFoco === "frase" ? frasesHtml : (x: string) => x)(escape(s)), marks.map((m) => ({ ...m, quote: escape(m.quote) }))));
+  const htmlTxt = (s: string) => chamadasTxt(marcarHtml((modoFoco === "frase" ? frasesHtml : (x: string) => x)(escape(s)), marks, escape));
   const txt = (p: string, i: number) => {
     if (versos.has(p)) return poema(aplicarLigacoes(p, ligacoes), i, false, (l) => <span dangerouslySetInnerHTML={{ __html: htmlTxt(l) }} />);
     const h = p.match(/^(#{1,3})\s+(.+?)\s*#*$/);
@@ -340,19 +343,6 @@ function poema(p: string, key: React.Key, md: boolean, verso: (linha: string) =>
 
 function escape(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-/** Marca cada trecho destacado (com os ids das anotações, para o balão das notas). Os mais longos primeiro: um trecho
- *  menor dentro de outro fica como marca dentro da marca, e o balão junta as notas dos dois. */
-function highlight(html: string, marks: { quote: string; ids: string[]; cor: string }[]) {
-  let out = html;
-  for (const m of [...marks].sort((a, b) => b.quote.length - a.quote.length)) {
-    if (!m.quote || m.quote.includes("\n")) continue;
-    // só troca no texto, nunca dentro de uma etiqueta (<mark …>) já inserida
-    out = out.split(/(<[^>]*>)/).map((pedaco) => (pedaco.startsWith("<") ? pedaco
-      : pedaco.split(m.quote).join(`<mark data-anns="${m.ids.join(",")}" style="background: color-mix(in srgb, ${m.cor} 32%, transparent); cursor: pointer">${m.quote}</mark>`))).join("");
-  }
-  return out;
 }
 
 /**

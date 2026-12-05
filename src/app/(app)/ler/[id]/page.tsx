@@ -171,11 +171,13 @@ export default function Ler() {
 
   async function saveHighlight() {
     if (!sel) return;
-    const { data } = await supabase()
+    const { data, error } = await supabase()
       .from("annotations")
       .insert({ book_id: id, location: sel.location, quote: sel.quote, note: selNote, color: selColor })
       .select()
       .single();
+    // sem isso, um destaque recusado pelo banco parecia só "não aparecer"
+    if (error) setToast(`Não consegui salvar o destaque: ${error.message}`);
     if (data) {
       setAnns((a) => [...a, data as Annotation]);
       // todo destaque vira nota literária na Inbox do Zettelkasten
