@@ -8,7 +8,7 @@ import { EpubReader } from "@/components/reader/epub-reader";
 import { PrefsPanel } from "@/components/reader/prefs-panel";
 import { TextReader } from "@/components/reader/text-reader";
 import { Sumario } from "@/components/reader/sumario";
-import { DEFAULT_PREFS, HL_COLORS, ReaderHandle, ReaderPrefs, THEMES, TocItem, textoFaltamNoCapitulo } from "@/components/reader/types";
+import { DEFAULT_PREFS, fundoEscuro, HL_COLORS, ReaderHandle, ReaderPrefs, THEMES, TocItem, textoFaltamNoCapitulo } from "@/components/reader/types";
 import { downloadBook, ppmDosLivros, saveBookFile } from "@/lib/books";
 import { fmtClock, fmtDuration, nf } from "@/lib/dates";
 import { addBasicNote } from "@/lib/anki";
@@ -246,7 +246,7 @@ export default function Ler() {
   }
 
   return (
-    <div ref={raiz} className="leitor fixed inset-0 z-20 flex flex-col pt-safe pb-safe" style={{ background: t.bg, color: t.fg, "--l-bg": t.bg, "--l-fg": t.fg, "--leitor-area": "var(--area-leitura)" } as React.CSSProperties}>
+    <div ref={raiz} className="leitor fixed inset-0 z-20 flex flex-col pt-safe pb-safe" data-fundo={fundoEscuro(t.bg) ? "escuro" : "claro"} style={{ background: t.bg, color: t.fg, "--l-bg": t.bg, "--l-fg": t.fg, "--leitor-area": "var(--area-leitura)" } as React.CSSProperties}>
       {!foco && (
       <header className="leitor-topo">
         <Link href={book?.idioma ? "/idiomas#biblioteca" : "/biblioteca"} className="leitor-btn leitor-redondo" title={book?.idioma ? `Voltar a Idiomas (${book.idioma})` : "Voltar à Biblioteca"} aria-label="Voltar"><ChevronLeft size={18} /></Link>

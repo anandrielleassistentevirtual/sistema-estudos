@@ -3,7 +3,7 @@ import { forwardRef, Fragment, useEffect, useImperativeHandle, useMemo, useRef, 
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { aoDesfazerSelecao, FONTS, HL_COLORS, ReaderHandle, ReaderProps, themeColors, TocItem } from "./types";
+import { aoDesfazerSelecao, FONTS, fundoEscuro, HL_COLORS, ReaderHandle, ReaderProps, themeColors, TocItem } from "./types";
 import { paginar } from "./paginar";
 import { chamadasTxt, extrairNotas, prepararMd } from "./notas-do-livro";
 import { aplicarLigacoes, ligarNotas } from "./notas-auto";
@@ -290,7 +290,7 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
   }
 
   return (
-    <div ref={box} className="leitor leitor-folha w-full h-full overflow-y-auto" style={{ backgroundColor: t.bg, color: t.fg, "--l-bg": t.bg, "--l-fg": t.fg } as React.CSSProperties} onMouseUp={onMouseUp} onTouchEnd={onMouseUp}
+    <div ref={box} className="leitor leitor-folha w-full h-full overflow-y-auto" data-fundo={fundoEscuro(t.bg) ? "escuro" : "claro"} style={{ backgroundColor: t.bg, color: t.fg, "--l-bg": t.bg, "--l-fg": t.fg } as React.CSSProperties} onMouseUp={onMouseUp} onTouchEnd={onMouseUp}
       onMouseMove={hover} onMouseLeave={() => { sobre.current = ""; cb.current.onNotaHover?.(null); notaSobre.current = ""; cb.current.onNotaLivro?.(null); }}
       onScroll={() => { if (sobre.current) { sobre.current = ""; cb.current.onNotaHover?.(null); } if (notaSobre.current) { notaSobre.current = ""; cb.current.onNotaLivro?.(null); } }}
       onClick={(e) => { if ((e.target as Element).closest?.("[data-nota],[data-termo]")) { notaDoLivro(e.target, true); return; } const m = (e.target as Element).closest?.("mark[data-anns]") as HTMLElement | null; const id = m?.dataset.anns?.split(",")[0]; if (id && !window.getSelection()?.toString().trim()) cb.current.onAnnotationClick(id); }}>

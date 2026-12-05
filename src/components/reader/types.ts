@@ -132,3 +132,11 @@ export function aoDesfazerSelecao(doc: Document, fechar: () => void): () => void
     doc.removeEventListener("selectionchange", mudou);
   };
 }
+
+/** fundo escuro (luminância baixa): decide a cor da seleção e do destaque sobre ele */
+export function fundoEscuro(hex: string) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex);
+  if (!m) return false;
+  const [r, g, b] = m.slice(1).map((x) => parseInt(x, 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.4;
+}

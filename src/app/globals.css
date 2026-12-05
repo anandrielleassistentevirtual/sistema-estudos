@@ -267,9 +267,15 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* a seleção do mouse em azul (a cor de destaque do sistema é quase preta/branca e sumia sobre o fundo) */
 ::selection {
-  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  background: rgba(40, 110, 235, 0.26);
 }
+[data-theme="dark"] ::selection { background: rgba(88, 150, 255, 0.42); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) ::selection { background: rgba(88, 150, 255, 0.42); } }
+/* no leitor vale o tema do próprio leitor (pode ser escuro com o sistema claro, e vice-versa) */
+.leitor ::selection { background: color-mix(in srgb, #2f7cf6 30%, transparent); color: inherit; }
+.leitor[data-fundo="escuro"] ::selection { background: color-mix(in srgb, #5c9cff 45%, transparent); }
 
 /* barras de rolagem discretas */
 * {

@@ -4,7 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { countWords } from "@/lib/text";
 import { repararCapitulo } from "./epub-reparo";
 import { coresDoFoco, cssDoFoco, ligarFocoFrase, modoEfetivo, temMouse } from "./foco-trecho";
-import { aoDesfazerSelecao, FONTS, HL_COLORS, ReaderHandle, ReaderProps, THEMES, semVariaveis, themeColors } from "./types";
+import { aoDesfazerSelecao, FONTS, fundoEscuro, HL_COLORS, ReaderHandle, ReaderProps, THEMES, semVariaveis, themeColors } from "./types";
 
 type Pos = { index: number; page: number; total: number };
 
@@ -162,7 +162,8 @@ export const EpubReader = forwardRef<ReaderHandle, ReaderProps>(function EpubRea
           body: { background: `${t.bg} !important`, color: `${t.fg} !important` },
           "p, li, blockquote, span, div": { color: `${t.fg} !important` },
           a: { color: "inherit !important", "text-decoration": "underline" },
-          "::selection": { background: "rgba(128,128,128,0.3)" },
+          // a seleção em azul, visível no claro, no sépia e no escuro
+          "::selection": { background: `${fundoEscuro(t.bg) ? "rgba(88,150,255,0.45)" : "rgba(40,110,235,0.28)"} !important`, color: "inherit" },
         });
       }
       applyPrefs();
@@ -365,10 +366,3 @@ export const EpubReader = forwardRef<ReaderHandle, ReaderProps>(function EpubRea
   );
 });
 
-/** fundo escuro (luminância baixa) */
-function fundoEscuro(hex: string) {
-  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex);
-  if (!m) return false;
-  const [r, g, b] = m.slice(1).map((x) => parseInt(x, 16) / 255);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.4;
-}

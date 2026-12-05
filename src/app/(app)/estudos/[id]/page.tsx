@@ -10,7 +10,7 @@ import { DicaNaoPerturbe, SairDoFoco, useModoFoco } from "@/components/reader/mo
 import { Sumario } from "@/components/reader/sumario";
 import { PrefsPanel } from "@/components/reader/prefs-panel";
 import { stepZoom, useEffectiveTheme, useReaderPrefs, zoomOf, ZOOM } from "@/components/reader/prefs";
-import { THEMES, textoFaltamNoCapitulo, type NotaDoLivro, type ReaderHandle, type TocItem } from "@/components/reader/types";
+import { fundoEscuro, THEMES, textoFaltamNoCapitulo, type NotaDoLivro, type ReaderHandle, type TocItem } from "@/components/reader/types";
 import { NotaLivroBalao } from "@/components/reader/notas-balao";
 import { AnelProgresso } from "@/components/reader/anel-progresso";
 import { ReadingTracker } from "@/lib/reading-tracker";
@@ -230,7 +230,7 @@ export default function AulaAberta() {
   }
 
   return (
-    <div ref={raiz} className="leitor fixed inset-0 z-20 flex flex-col pt-safe pb-safe" style={{ background: t.bg, color: t.fg, "--l-bg": t.bg, "--l-fg": t.fg, "--leitor-area": "var(--area-estudos)" } as React.CSSProperties}>
+    <div ref={raiz} className="leitor fixed inset-0 z-20 flex flex-col pt-safe pb-safe" data-fundo={fundoEscuro(t.bg) ? "escuro" : "claro"} style={{ background: t.bg, color: t.fg, "--l-bg": t.bg, "--l-fg": t.fg, "--leitor-area": "var(--area-estudos)" } as React.CSSProperties}>
       {!foco && (
       <header className="leitor-topo">
         <button onClick={() => { void flush(); router.push("/estudos"); }} className="leitor-btn leitor-redondo" title="Voltar aos Estudos" aria-label="Voltar"><ChevronLeft size={18} /></button>
