@@ -26,12 +26,17 @@ export async function literaryFromHighlight(input: { bookId: string; bookTitle: 
   });
 }
 
-/** Cria a marca da aula (nota literária "a processar") a partir de um trecho selecionado na transcrição. */
-export async function marcaDaAula(input: { aulaId: string; quote: string; location: string }) {
-  const title = input.quote.length > 70 ? input.quote.slice(0, 70).trim() + "…" : input.quote;
+/**
+ * Cria a marca da aula (nota literária "a processar") a partir de um trecho selecionado na transcrição — o destaque
+ * da aula, como o do livro: a cor fica na tinta da nota e o que você pensou, no conteúdo.
+ */
+export async function marcaDaAula(input: { aulaId: string; quote: string; location: string; note?: string; cor?: string }) {
+  const resumo = input.quote.replace(/\s+/g, " ").trim();
+  const title = resumo.length > 70 ? resumo.slice(0, 70).trim() + "…" : resumo;
   return await supabase().from("notes").insert({
     kind: "literaria", status: "a_tratar", title, aula_id: input.aulaId, quote: input.quote, location: input.location,
-  });
+    content: input.note ?? "", tinta: input.cor ?? "amarelo",
+  }).select("id, quote, location, content, tinta, created_at").single();
 }
 
 export async function setStatus(n: Pick<Note, "id">, status: NoteStatus) {

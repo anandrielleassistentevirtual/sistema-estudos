@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, CircleCheck, Download, Highlighter, ListChecks, ListTree, Maximize2, NotebookPen, Pencil, Quote, Type, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleCheck, Download, Highlighter, ListChecks, ListTree, Maximize2, NotebookPen, Pencil, Quote, Trash2, Type, X, ZoomIn, ZoomOut } from "lucide-react";
 import { marcaDaAula } from "@/lib/zettel";
 import { TextReader } from "@/components/reader/text-reader";
 import { TarefasDaAula } from "@/components/tarefas-da-aula";
@@ -10,8 +10,8 @@ import { DicaNaoPerturbe, SairDoFoco, useModoFoco } from "@/components/reader/mo
 import { Sumario } from "@/components/reader/sumario";
 import { PrefsPanel } from "@/components/reader/prefs-panel";
 import { stepZoom, useEffectiveTheme, useReaderPrefs, zoomOf, ZOOM } from "@/components/reader/prefs";
-import { fundoEscuro, THEMES, textoFaltamNoCapitulo, type NotaDoLivro, type ReaderHandle, type TocItem } from "@/components/reader/types";
-import { NotaLivroBalao } from "@/components/reader/notas-balao";
+import { fundoEscuro, HL_COLORS, THEMES, textoFaltamNoCapitulo, type NotaDoLivro, type NotaHover, type ReaderHandle, type TocItem } from "@/components/reader/types";
+import { NotaLivroBalao, NotasBalao } from "@/components/reader/notas-balao";
 import { AnelProgresso } from "@/components/reader/anel-progresso";
 import { ReadingTracker } from "@/lib/reading-tracker";
 import { useTimerEstado } from "@/components/timer-context";
@@ -20,9 +20,16 @@ import { fmtClock, fmtDuration, nf } from "@/lib/dates";
 import { countWords } from "@/lib/text";
 import { baixarAula, camposDaSituacao, ppmMedio } from "@/lib/estudos";
 import type { SituacaoAula } from "@/components/status-pill";
-import type { Note } from "@/lib/types";
+import type { Annotation, Note } from "@/lib/types";
 
 type AulaCompleta = Note & { anotacoes: string; palavras: number; progresso: number; situacao: SituacaoAula };
+
+/** a marca da aula (nota literária) no formato de destaque do leitor */
+type MarcaBruta = { id: string; quote: string | null; location: string | null; content: string | null; tinta: string | null; created_at: string };
+const comoDestaque = (m: MarcaBruta): Annotation => ({
+  id: m.id, book_id: "", location: m.location ?? "", quote: m.quote ?? "", note: m.content ?? "",
+  color: m.tinta && HL_COLORS[m.tinta] ? m.tinta : "amarelo", created_at: m.created_at,
+});
 
 /** Uma aula aberta: o mesmo leitor dos livros, com as suas anotações ao lado. */
 export default function AulaAberta() {
@@ -39,7 +46,7 @@ export default function AulaAberta() {
   const linha = tema === "escuro" ? "#2f2f2c" : "#00000014";
   const zoom = zoomOf(prefs);
 
-  const [painel, setPainel] = useState<null | "aa" | "sumario">(null);
+  const [painel, setPainel] = useState<null | "aa" | "sumario" | "destaques">(null);
   const [notas, setNotas] = useState(false);
   const [tarefasAberto, setTarefasAberto] = useState(false);
   const [tarefasPendentes, setTarefasPendentes] = useState(0);
@@ -50,6 +57,11 @@ export default function AulaAberta() {
   const [progresso, setProgresso] = useState(0);
   const [sessao, setSessao] = useState({ seconds: 0, words: 0 });
   const [sel, setSel] = useState<{ location: string; quote: string } | null>(null);
+  // destaques da aula (as marcas): com cor, pintados no texto, como nos livros
+  const [marcas, setMarcas] = useState<Annotation[]>([]);
+  const [selNote, setSelNote] = useState("");
+  const [selColor, setSelColor] = useState("amarelo");
+  const [notaHover, setNotaHover] = useState<NotaHover | null>(null);
   // balão das notas do texto e dos termos do glossário (passar o mouse; clique deixa aberto, Esc ou clique fora fecha)
   const [notaLivro, setNotaLivroEstado] = useState<NotaDoLivro | null>(null);
   const setNotaLivro = useCallback((n: NotaDoLivro | null) => setNotaLivroEstado((atual) => (n === null && atual?.fixa ? atual : n)), []);
@@ -79,6 +91,8 @@ export default function AulaAberta() {
       if (error || !data) return setErro("Aula não encontrada.");
       setAula(data as AulaCompleta);
     });
+    void supabase().from("notes").select("id, quote, location, content, tinta, created_at").eq("aula_id", id).eq("kind", "literaria").order("created_at")
+      .then(({ data }) => setMarcas(((data ?? []) as MarcaBruta[]).filter((m) => m.quote).map(comoDestaque)));
     try {
       const p = new URLSearchParams(window.location.search);
       if (p.get("editar")) setEditar(true);
@@ -193,10 +207,12 @@ export default function AulaAberta() {
   /** Marca o trecho selecionado: vira uma marca da aula, à espera de ser processada em Notas › Aulas (como o destaque do livro). */
   async function marcarTrecho() {
     if (!sel || !aula) return;
-    const { error } = await marcaDaAula({ aulaId: aula.id, quote: sel.quote.replace(/\s+/g, " ").trim(), location: sel.location });
+    const { data, error } = await marcaDaAula({ aulaId: aula.id, quote: sel.quote.trim(), location: sel.location, note: selNote, cor: selColor });
+    if (data) setMarcas((ms) => [...ms, comoDestaque(data as MarcaBruta)]);
     setSel(null);
+    setSelNote("");
     window.getSelection()?.removeAllRanges();
-    setAviso(error ? "Não foi possível marcar o trecho." : "Trecho marcado. Ele espera por você em Notas › Aulas.");
+    setAviso(error ? `Não consegui destacar o trecho: ${error.message}` : "Destaque salvo — e enviado para Notas › Aulas.");
   }
 
   /** Leva o trecho selecionado para as anotações, como citação. */
@@ -276,6 +292,10 @@ export default function AulaAberta() {
                 <button className="leitor-btn" aria-pressed={painel === "sumario"} title="Sumário" aria-label="Sumário" onClick={() => setPainel(painel === "sumario" ? null : "sumario")}><ListTree size={16} /></button>
               )}
               <button className="leitor-btn" aria-pressed={painel === "aa"} title="Aparência: tema, fonte, tamanho" aria-label="Aparência" onClick={() => setPainel(painel === "aa" ? null : "aa")}><Type size={16} /></button>
+              <button className="leitor-btn" aria-pressed={painel === "destaques"} title="Destaques da aula" aria-label="Destaques da aula" onClick={() => setPainel(painel === "destaques" ? null : "destaques")}>
+                <Highlighter size={16} />
+                {marcas.length > 0 && <span className="leitor-contador">{marcas.length}</span>}
+              </button>
             </>
           )}
           {aula && (
@@ -324,7 +344,7 @@ export default function AulaAberta() {
             </div>
           ) : blob && aula ? (
             <TextReader ref={reader} data={blob} format="md" startAt={local || (aula.location && /^p:\d+$/.test(aula.location) ? aula.location : null)} prefs={view}
-              annotations={[]}
+              annotations={marcas} onNotaHover={setNotaHover}
               onTurn={(w, fwd) => tracker.current?.turn(w, fwd)}
               onView={(w, last) => tracker.current?.see(w, last)}
               onToc={setToc} onCapitulo={setFaltamCap} onNotaLivro={setNotaLivro} margem={{ note_id: aula.id }}
@@ -338,7 +358,7 @@ export default function AulaAberta() {
                 if (tPos.current) clearTimeout(tPos.current);
                 tPos.current = setTimeout(salvarPos, 1200);
               }}
-              onSelect={setSel} onWordCount={() => {}} onAnnotationClick={() => setNotas(true)} />
+              onSelect={setSel} onWordCount={() => {}} onAnnotationClick={() => setPainel("destaques")} />
           ) : (
             <div className="p-10 opacity-60 text-sm">Abrindo a aula…</div>
           )}
@@ -350,15 +370,66 @@ export default function AulaAberta() {
                 ? `≈ ${fmtDuration((aula.palavras * (1 - progresso)) / ppmBase * 60)} de leitura pela frente` : null} />
           )}
           {painel === "aa" && <PrefsPanel prefs={prefs} setPrefs={setPrefs} />}
+          {painel === "destaques" && (
+            <aside className="leitor-painel absolute right-0 top-0 bottom-0 z-30 w-full sm:w-[400px] flex flex-col">
+              <div className="leitor-painel-topo">
+                <span className="leitor-painel-titulo"><Highlighter size={16} style={{ color: "var(--l-acento)" }} /> Destaques
+                  {marcas.length > 0 && <span className="leitor-contador">{marcas.length}</span>}</span>
+                <button className="leitor-btn leitor-redondo" onClick={() => setPainel(null)} aria-label="Fechar"><X size={17} /></button>
+              </div>
+              <div className="overflow-y-auto flex-1 p-4 space-y-3.5">
+                {marcas.length === 0 && (
+                  <div className="text-center px-6 py-12 text-sm leading-relaxed" style={{ color: "var(--l-suave)" }}>
+                    <span className="mx-auto mb-4 w-12 h-12 rounded-full grid place-items-center" style={{ background: "var(--l-acento-suave)", color: "var(--l-acento)" }}><Highlighter size={20} /></span>
+                    Selecione um trecho da aula para destacar e escrever o que ele provoca em você.
+                    <div className="mt-2 text-xs" style={{ color: "var(--l-fraco)" }}>Cada destaque também vai para Notas › Aulas, para virar cartão depois.</div>
+                  </div>
+                )}
+                {marcas.map((a) => (
+                  <div key={a.id} className="leitor-destaque" style={{ "--c": HL_COLORS[a.color] ?? HL_COLORS.amarelo } as React.CSSProperties}>
+                    <button title="Ir para o trecho" onClick={() => a.location && reader.current?.goTo(a.location)}>
+                      “{a.quote.length > 280 ? a.quote.slice(0, 280) + "…" : a.quote}”
+                    </button>
+                    <textarea className="leitor-campo mt-3 min-h-[60px] resize-none" placeholder="O que este trecho diz para você?" defaultValue={a.note}
+                      style={{ fieldSizing: "content" } as React.CSSProperties}
+                      onBlur={(e) => {
+                        const note = e.target.value;
+                        if (note === a.note) return;
+                        setMarcas((all) => all.map((x) => (x.id === a.id ? { ...x, note } : x)));
+                        fire(supabase().from("notes").update({ content: note }).eq("id", a.id));
+                      }} />
+                    <div className="flex justify-end gap-1 mt-2">
+                      <button className="leitor-btn !h-8 hover:!text-critical" title="Apagar o destaque" aria-label="Apagar o destaque"
+                        onClick={() => {
+                          setMarcas((all) => all.filter((x) => x.id !== a.id));
+                          fire(supabase().from("notes").delete().eq("id", a.id));
+                        }}>
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </aside>
+          )}
 
+          {!sel && !editar && <NotasBalao hover={notaHover} anotacoes={marcas} />}
           {!sel && !editar && <NotaLivroBalao nota={notaLivro} onFechar={() => setNotaLivroEstado(null)} />}
           {sel && !editar && (
-            <div data-barra-selecao className="leitor-cartao absolute left-1/2 -translate-x-1/2 bottom-6 z-30 p-4 w-[min(540px,calc(100%-2rem))]">
-              <p className="text-[13.5px] line-clamp-2 font-serif italic border-l-[3px] pl-3" style={{ borderColor: "var(--l-acento)", color: "var(--l-suave)" }}>“{sel.quote}”</p>
-              <div className="flex gap-2 mt-3.5 justify-end">
+            <div data-barra-selecao className="leitor-cartao absolute left-1/2 -translate-x-1/2 bottom-6 z-30 p-4 w-[min(620px,calc(100%-2rem))]">
+              <p className="text-[13.5px] line-clamp-2 font-serif italic border-l-[3px] pl-3 transition-colors" style={{ borderColor: HL_COLORS[selColor], color: "var(--l-suave)" }}>“{sel.quote}”</p>
+              <div className="flex gap-2.5 mt-3.5 items-center">
+                <div className="flex gap-2 shrink-0 pl-0.5">
+                  {Object.entries(HL_COLORS).map(([k, c]) => (
+                    <button key={k} title={k} aria-label={`Destacar em ${k}`} aria-pressed={selColor === k} onClick={() => setSelColor(k)}
+                      className="leitor-cor" style={{ "--c": c } as React.CSSProperties} />
+                  ))}
+                </div>
+                <input className="leitor-campo" placeholder="Escreva o que pensou (opcional)" value={selNote} onChange={(e) => setSelNote(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && void marcarTrecho()} />
+                <button className="leitor-primario" onClick={() => void marcarTrecho()} title="Destacar o trecho (vai também para Notas › Aulas, para virar cartão depois)">Destacar</button>
+                <button className="leitor-btn leitor-redondo" onClick={citar} title="Levar o trecho para as suas anotações desta aula" aria-label="Levar para as anotações"><Quote size={15} /></button>
                 <button className="leitor-btn leitor-redondo" onClick={() => setSel(null)} aria-label="Cancelar"><X size={16} /></button>
-                <button className="leitor-btn" onClick={citar} title="Copiar o trecho para as suas anotações desta aula"><Quote size={14} /> Anotações</button>
-                <button className="leitor-primario" onClick={() => void marcarTrecho()} title="Marcar o trecho para virar cartão depois (Notas › Aulas)"><Highlighter size={14} /> Marcar</button>
               </div>
             </div>
           )}
