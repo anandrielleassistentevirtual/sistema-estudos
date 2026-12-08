@@ -13,6 +13,30 @@ export function pedacos(quote: string): string[] {
 
 type Faixa = { seg: number; ini: number; fim: number };
 
+/** texto de uma página de Markdown/TXT perto do que aparece na tela (sem marcas, links só com o texto) */
+export function textoVisivel(s: string): string {
+  return s.replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, "$1").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[\^[^\]]*\]/g, "")
+    .replace(/[*_`#>\\]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/**
+ * A página onde o trecho está: a gravada, se ele estiver nela; senão a mais próxima que o tenha (a paginação pode ter
+ * mudado depois do destaque — texto editado, poema reconhecido…). -1 se não estiver em nenhuma.
+ */
+export function paginaDoTrecho(paginas: string[], quote: string, gravada: number): number {
+  const alvo = textoVisivel(pedacos(quote)[0] ?? "");
+  if (!alvo) return -1;
+  const tem = (i: number) => i >= 0 && i < paginas.length && paginas[i].includes(alvo);
+  const base = Number.isFinite(gravada) && gravada >= 0 ? gravada : 0;
+  if (tem(base)) return base;
+  // a gravada pode estar além do fim (o livro ficou com menos páginas): a distância vai até cobrir todas
+  for (let d = 1; d <= Math.max(base, paginas.length); d++) {
+    if (tem(base - d)) return base - d;
+    if (tem(base + d)) return base + d;
+  }
+  return -1;
+}
+
 /** Onde o pedaço aparece numa sequência de textos (os nós de texto de um bloco): as faixas, por texto. */
 export function acharFaixas(segs: string[], pedaco: string): Faixa[] {
   // texto normalizado (espaços seguidos viram um) e, para cada letra dele, de onde ela veio

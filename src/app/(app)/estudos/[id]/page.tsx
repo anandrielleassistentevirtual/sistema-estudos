@@ -358,7 +358,11 @@ export default function AulaAberta() {
                 if (tPos.current) clearTimeout(tPos.current);
                 tPos.current = setTimeout(salvarPos, 1200);
               }}
-              onSelect={setSel} onWordCount={() => {}} onAnnotationClick={() => setPainel("destaques")} />
+              onSelect={setSel} onWordCount={() => {}} onAnnotationClick={() => setPainel("destaques")}
+              onAnnotationMoved={(mid, location) => {
+                setMarcas((all) => all.map((x) => (x.id === mid ? { ...x, location } : x)));
+                fire(supabase().from("notes").update({ location }).eq("id", mid));
+              }} />
           ) : (
             <div className="p-10 opacity-60 text-sm">Abrindo a aula…</div>
           )}

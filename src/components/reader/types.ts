@@ -66,6 +66,8 @@ export interface ReaderProps {
   onSelect: (sel: { location: string; quote: string } | null) => void;
   onWordCount: (total: number) => void;
   onAnnotationClick: (id: string) => void;
+  /** o destaque foi achado noutra página (a paginação mudou desde que foi feito): a página certa, para gravar */
+  onAnnotationMoved?: (id: string, location: string) => void;
   onToc?: (items: TocItem[]) => void;
   /** EPUB: o capítulo (na ordem de leitura do livro) que está na tela */
   onSecao?: (ordem: number) => void;

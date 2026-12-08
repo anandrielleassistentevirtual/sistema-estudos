@@ -326,7 +326,12 @@ export default function Ler() {
           ) : (
             <TextReader ref={reader} data={blob} format={book.format as "txt" | "md"} startAt={book.last_location} prefs={view} annotations={anns} onCapitulo={setFaltamCap} onNotaHover={setNotaHover} onNotaLivro={setNotaLivro}
               onTurn={onTurn} onLocation={onLocation} onSelect={setSel} onWordCount={onWordCount}
-              onAnnotationClick={() => setShowAnns(true)} onToc={setToc} onView={(w, last) => tracker.current?.see(w, last)}  margem={{ book_id: book.id }} />
+              onAnnotationClick={() => setShowAnns(true)} onToc={setToc} onView={(w, last) => tracker.current?.see(w, last)}  margem={{ book_id: book.id }}
+              onAnnotationMoved={(aid, location) => {
+                setAnns((all) => all.map((x) => (x.id === aid ? { ...x, location } : x)));
+                fire(supabase().from("annotations").update({ location }).eq("id", aid));
+                fire(supabase().from("notes").update({ location }).eq("annotation_id", aid));
+              }} />
           )
         )}
         {!blob && <div className="p-10 opacity-60 text-sm">Baixando o livro…</div>}

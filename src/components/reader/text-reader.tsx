@@ -9,7 +9,7 @@ import { chamadasTxt, extrairNotas, prepararMd } from "./notas-do-livro";
 import { aplicarLigacoes, ligarNotas } from "./notas-auto";
 import { coresDoFoco, cssDoFoco, frasesHtml, rehypeFrases, temMouse } from "./foco-trecho";
 import { MargemNota } from "./margem-nota";
-import { marcarHtml, rehypeDestaques } from "./destaques";
+import { marcarHtml, paginaDoTrecho, rehypeDestaques, textoVisivel } from "./destaques";
 import { carregarMargens, chavesDasPaginas, levaMargem, type Margem } from "@/lib/margens";
 import { chaveTermo, formasDosTermos, marcarTermos, prepararTermos, separarGlossario, termoDoHref } from "./glossario";
 
@@ -144,15 +144,36 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
   const t = themeColors(props.prefs.theme);
   const current = pages[page];
   // destaques desta página, juntos pelo trecho (o mesmo trecho destacado duas vezes vira uma marca com as duas notas)
+  // em que página está cada destaque (a gravada, ou onde o trecho foi parar se a paginação mudou)
+  const textosVisiveis = useMemo(() => pages.map((p) => textoVisivel(p.text)), [pages]);
+  const paginaDe = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const a of props.annotations) {
+      const gravada = Number(/^p:(\d+)$/.exec(a.location ?? "")?.[1] ?? NaN);
+      const achada = textosVisiveis.length ? paginaDoTrecho(textosVisiveis, a.quote, gravada) : -1;
+      m.set(a.id, achada >= 0 ? achada : gravada);
+    }
+    return m;
+  }, [props.annotations, textosVisiveis]);
+  // achou noutra página: avisa, para a página certa ficar gravada (o painel de destaques passa a levar ao lugar certo)
+  const avisados = useRef(new Set<string>());
+  useEffect(() => {
+    for (const a of props.annotations) {
+      const pg = paginaDe.get(a.id);
+      if (pg === undefined || !Number.isFinite(pg) || `p:${pg}` === a.location || avisados.current.has(a.id)) continue;
+      avisados.current.add(a.id);
+      cb.current.onAnnotationMoved?.(a.id, `p:${pg}`);
+    }
+  }, [paginaDe, props.annotations]);
   const marks = useMemo(() => {
     const m = new Map<string, { ids: string[]; cor: string }>();
-    for (const a of props.annotations.filter((x) => x.location === `p:${page}`)) {
+    for (const a of props.annotations.filter((x) => paginaDe.get(x.id) === page)) {
       const g = m.get(a.quote) ?? { ids: [], cor: HL_COLORS[a.color] ?? HL_COLORS.amarelo };
       g.ids.push(a.id);
       m.set(a.quote, g);
     }
     return [...m.entries()].map(([quote, g]) => ({ quote, ...g }));
-  }, [props.annotations, page]);
+  }, [props.annotations, paginaDe, page]);
   // o texto da página só é refeito quando a página ou os destaques mudam: qualquer outra atualização da tela
   // (a barra de anotação abrindo, o relógio…) reaproveita os mesmos parágrafos, sem apagar a seleção
   const componentesMd = useMemo(() => ({
