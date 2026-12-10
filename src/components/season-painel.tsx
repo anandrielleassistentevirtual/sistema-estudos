@@ -14,7 +14,7 @@ import { corDaNota } from "@/lib/cores";
 import { loadLanguages } from "@/lib/languages";
 import { calculoDasMetas, carregarDadosDasMetas, fmtData, planoCompletoDe, type Previsao } from "@/lib/metas";
 import {
-  AREAS, carregarTemporadas, estacaoDe, execucaoDaSemana, nomeDaTemporada, rendimento, semanasDa, tempoPorArea,
+  AREAS, carregarTemporadas, estacaoDe, execucaoDaSemana, nomeDaTemporada, registrosDa, rendimento, semanasDa, tempoPorArea,
   type Estacao, type Meta,
 } from "@/lib/temporadas";
 
@@ -42,7 +42,8 @@ export function SeasonPainel() {
     if (!t) { setS({ nome, estacao: e.estacao, planejada: false, semana: -1, semanas: [], diasRestantes: 0, fim: e.fim, metas: [], idioma }); return; }
     const sessenta = dayKey(addDays(new Date(), -60));
     const desde = t.comeca_em < sessenta ? t.comeca_em : sessenta;
-    const [reg, dados] = await Promise.all([tempoPorArea(desde), carregarDadosDasMetas(desde)]);
+    const [bruto, dados] = await Promise.all([tempoPorArea(desde), carregarDadosDasMetas(desde)]);
+    const reg = registrosDa(t, bruto); // Leitura e Estudos juntos, se a season junta
     const plano = planoCompletoDe(t, reg);
     const calc = calculoDasMetas(t, reg, plano, dados);
     const rend = rendimento(reg);
@@ -121,7 +122,7 @@ export function SeasonPainel() {
             const area = AREAS.find((a) => a.id === m.area)!;
             return (
               <CartaoMeta key={m.id} m={m} p={p} href={`/season#meta-${m.id}`} corArea={area.cor}
-                nomeArea={m.area === "idiomas" && s.idioma ? s.idioma : area.nome}
+                nomeArea={m.tipo === "lidas" ? "Leitura + Estudos" : m.area === "idiomas" && s.idioma ? s.idioma : area.nome}
                 rodape={m.tipo === "contagem" && p.estado !== "feita" && (
                   <button className="btn py-0.5 px-2 text-xs" title={`Marcar 1 ${(m.unidade || "item").replace(/s$/, "")} feita hoje`} onClick={() => void maisUm(m)}><Plus size={12} /> 1</button>
                 )} />

@@ -14,7 +14,7 @@ import { addDays, dayKey, fmtDuration, nf, nfc, parseDay, weekStart } from "@/li
 import type { PastaEstudo } from "@/lib/estudos";
 import { loadLanguages } from "@/lib/languages";
 import {
-  AREAS, NOME_UNIDADE, UNIDADES, carregarTemporadas, detalheDaSemana, diasEntre, estacaoDe, execucaoDaSemana, feitoEm, limites, nomeDaTemporada,
+  AREAS, NOME_UNIDADE, UNIDADES, areaEfetiva, carregarTemporadas, registrosDa, detalheDaSemana, diasEntre, estacaoDe, execucaoDaSemana, feitoEm, limites, nomeDaTemporada,
   rendimento, ritmoPorArea, salvarTemporada, semanasDa, tempoPorArea, unidadeDe, vizinha,
   type Area, type Estacao, type Meta, type Registros, type Temporada, type Unidade,
 } from "@/lib/temporadas";
@@ -29,7 +29,7 @@ export default function Temporadas() {
   const [sel, setSel] = useState<{ estacao: Estacao; ano: number }>({ estacao: atual.estacao, ano: atual.ano });
   const [temporadas, setTemporadas] = useState<Temporada[]>([]);
   const [metas, setMetas] = useState<Meta[]>([]);
-  const [reg, setReg] = useState<Registros>({ seg: new Map(), qtd: new Map(), segQ: new Map() });
+  const [regBruto, setReg] = useState<Registros>({ seg: new Map(), qtd: new Map(), segQ: new Map() });
   const [baralhos, setBaralhos] = useState<BaralhoT[]>([]);
   const [ankiDias, setAnkiDias] = useState<AnkiDia[]>([]);
   const [livros, setLivros] = useState<Livro[]>([]);
@@ -46,9 +46,10 @@ export default function Temporadas() {
   const [voltarAoDetalhe, setVoltarAoDetalhe] = useState<string | null>(null);
   /** tira um livro ou uma aula da meta (o nome automático acompanha: "Fazer 15 aulas" → "Fazer 14 aulas") */
   async function tirarDaMeta(m: Meta, id: string) {
-    const item = m.tipo === "livros" ? livros.find((b) => b.id === id)?.title : aulas.find((a) => a.id === id)?.title;
+    const item = livros.find((b) => b.id === id)?.title ?? aulas.find((a) => a.id === id)?.title;
     if (!confirm(`Tirar “${item ?? "este item"}” da meta “${m.titulo}”?`)) return;
-    const refs = m.refs.filter((x) => x !== id);
+    // na meta de Leitura + Estudos, os itens são "b:<id>" (livro) e "a:<id>" (aula)
+    const refs = m.refs.filter((x) => x !== id && x.slice(2) !== id);
     const n = refs.length;
     const auto = m.tipo === "livros" ? /^Ler \d+ livros?$/ : /^Fazer \d+ aulas?$/;
     const titulo = auto.test(m.titulo) ? (m.tipo === "livros" ? `Ler ${n} ${n === 1 ? "livro" : "livros"}` : `Fazer ${n} ${n === 1 ? "aula" : "aulas"}`) : m.titulo;
@@ -98,12 +99,15 @@ export default function Temporadas() {
     ano: sel.ano, estacao: sel.estacao, inicio: lim.inicio, fim: lim.fim,
     comeca_em: ehAtual ? dayKey(weekStart(new Date())) : lim.inicio, plano: {},
   };
+  // Leitura e Estudos juntos (opção da season): os Estudos contam na Leitura em tudo daqui para baixo
+  const junta = !!t.leitura_junta;
+  const reg = useMemo(() => registrosDa({ leitura_junta: junta }, regBruto), [regBruto, junta]);
   const u = (a: Area) => unidadeDe(t, a);
   const unidadesCompletas = Object.fromEntries(AREAS.map((a) => [a.id, u(a.id)])) as Record<Area, Unidade>;
   const ritmo = useMemo(() => ritmoPorArea(reg, (a) => unidadesCompletas[a]), [reg, JSON.stringify(unidadesCompletas)]); // eslint-disable-line react-hooks/exhaustive-deps
   const ritmoMin = useMemo(() => ritmoPorArea(reg), [reg]);
   const rend = useMemo(() => rendimento(reg), [reg]);
-  const plano = (a: Area) => t.plano[a] ?? redondo(ritmo[a], u(a));
+  const plano = (a: Area) => (junta && a === "estudos" ? 0 : t.plano[a] ?? redondo(ritmo[a], u(a)));
   const planoCompleto = Object.fromEntries(AREAS.map((a) => [a.id, plano(a.id)])) as Record<Area, number>;
   const { execucao, revisao } = semanasDa(t);
   const fimExecucao = execucao[execucao.length - 1]?.ate ?? t.fim;
@@ -123,6 +127,13 @@ export default function Temporadas() {
       ...t, ...campos, plano: { ...planoCompleto, ...(campos.plano ?? {}) }, unidades: { ...unidadesCompletas, ...(campos.unidades ?? {}) },
     });
     setTemporadas((l) => [...l.filter((x) => x.id !== novo.id), novo]);
+  }
+  /** junta (ou separa) Leitura e Estudos no plano: juntando, o plano da Leitura vira a soma dos dois, em palavras */
+  async function juntarLeitura(sim: boolean) {
+    if (!sim) return mudar({ leitura_junta: false });
+    const emPalavras = (a: Area) => (u(a) === "palavras" ? planoCompleto[a] : planoCompleto[a] * (rend[a] || 220));
+    const soma = Math.round((emPalavras("leitura") + emPalavras("estudos")) / 500) * 500;
+    return mudar({ leitura_junta: true, plano: { ...t.plano, leitura: soma, estudos: 0 }, unidades: { leitura: "palavras" } });
   }
 
   // ---- previsão de cada meta (a mesma conta do Dashboard: lib/metas) ----
@@ -172,7 +183,7 @@ export default function Temporadas() {
   const minhasMetas = metas.filter((m) => registro && m.temporada_id === registro.id);
   const previsoes = new Map(minhasMetas.map((m) => [m.id!, previsao(m)]));
   // Idiomas leva o nome do idioma quando há um só (Inglês)
-  const nomeDaArea = (a: Area) => (a === "idiomas" && idiomas.length === 1 ? idiomas[0] : AREAS.find((x) => x.id === a)!.nome);
+  const nomeDaArea = (a: Area) => (a === "idiomas" && idiomas.length === 1 ? idiomas[0] : junta && a === "leitura" ? "Leitura + Estudos" : AREAS.find((x) => x.id === a)!.nome);
   // as metas na ordem das áreas: Leitura, Estudos, Inglês…
   const metasEmOrdem = AREAS.flatMap((a) => minhasMetas.filter((m) => m.area === a.id));
   // até 3 metas da temporada, mais até 2 retas curtas de contagem (ex.: 28 aulas em 14 dias)
@@ -181,7 +192,7 @@ export default function Temporadas() {
   const diasDaTemporada = diasEntre(t.comeca_em, fimExecucao);
   function metaTotal(a: Area): { total: number; daMeta: boolean } {
     const feito = feitoNaTemporada(a);
-    const dasMetas = minhasMetas.filter((m) => m.area === a).map((m) => previsoes.get(m.id!)!).filter((p) => p.noTotal);
+    const dasMetas = minhasMetas.filter((m) => areaEfetiva(t, m.area) === a).map((m) => previsoes.get(m.id!)!).filter((p) => p.noTotal);
     if (dasMetas.length) return { total: feito + dasMetas.reduce((n, p) => n + converte(p.falta, p.un, u(a), a), 0), daMeta: true };
     return { total: plano(a) * diasDaTemporada, daMeta: false };
   }
@@ -208,7 +219,8 @@ export default function Temporadas() {
   })();
 
   // uma linha do plano por área (a tabela no computador e a lista no celular usam as mesmas contas)
-  const linhasDoPlano = AREAS.map((a) => {
+  // juntas, a Leitura vira "Leitura + Estudos" e os Estudos saem do plano
+  const linhasDoPlano = AREAS.filter((a) => !(junta && a.id === "estudos")).map((x) => junta && x.id === "leitura" ? { ...x, nome: "Leitura + Estudos" } : x).map((a) => {
     const p = plano(a.id);
     const un = u(a.id);
     const feito = feitoNaTemporada(a.id);
@@ -359,7 +371,7 @@ export default function Temporadas() {
           {minhasMetas.length > 0 ? (
             <div className={gradeDeMetas(minhasMetas.length)}>
               {metasEmOrdem.map((m) => (
-                <CartaoMeta key={m.id} m={m} p={previsoes.get(m.id!)!} nomeArea={nomeDaArea(m.area)} corArea={AREAS.find((a) => a.id === m.area)!.cor}
+                <CartaoMeta key={m.id} m={m} p={previsoes.get(m.id!)!} nomeArea={m.tipo === "lidas" ? "Leitura + Estudos" : nomeDaArea(m.area)} corArea={AREAS.find((a) => a.id === m.area)!.cor}
                   onAbrir={() => setMetaAberta(m.id!)}
                   acoes={<RowMenu label="Ações da meta" botaoClass="p-1.5 -my-1.5 -mr-1.5" items={[
                     { label: "Editar", icon: Pencil, onClick: () => setEditando(m) },
@@ -513,6 +525,12 @@ export default function Temporadas() {
                 <span className="dot !w-1.5 !h-1.5" style={{ background: cor }} aria-hidden />{texto}
               </span>
             ))}
+            {/* livros e aulas como uma coisa só: palavras lidas */}
+            <label className="ml-auto inline-flex items-center gap-1.5 cursor-pointer text-muted hover:text-ink"
+              title="Um plano só de palavras lidas por dia: livros, aulas e artigos somam juntos no plano, no Hoje e na nota da semana">
+              <input type="checkbox" checked={junta} onChange={(e) => void juntarLeitura(e.target.checked)} />
+              Leitura e Estudos juntos
+            </label>
           </div>
         </section>
       </div>
@@ -522,7 +540,7 @@ export default function Temporadas() {
         const p = m && previsoes.get(m.id!);
         if (!m || !p) return null;
         return (
-          <DetalheDaMeta meta={m} cor={AREAS.find((a) => a.id === m.area)?.cor ?? "var(--accent)"} area={nomeDaArea(m.area)} comecaEm={t.comeca_em} hoje={ateHoje} ankiDias={ankiDias}
+          <DetalheDaMeta meta={m} cor={AREAS.find((a) => a.id === m.area)?.cor ?? "var(--accent)"} area={m.tipo === "lidas" ? "Leitura + Estudos" : nomeDaArea(m.area)} comecaEm={t.comeca_em} hoje={ateHoje} ankiDias={ankiDias}
             minutosPorDia={(d) => feitoEm(reg, m.area, "min", d, d)} onClose={() => setMetaAberta(null)}
             onEditar={passada ? undefined : () => { setVoltarAoDetalhe(m.id!); setMetaAberta(null); setEditando(m); }}
             onTirar={passada || !(m.tipo === "livros" || m.tipo === "aulas") || m.refs.length <= 1 ? undefined : (id) => void tirarDaMeta(m, id)}
@@ -532,12 +550,12 @@ export default function Temporadas() {
       {editando && registro && (
         <NovaMeta temporadaId={registro.id!} livros={livros} pastas={pastas} aulas={aulas} baralhos={baralhos} posicao={editando.posicao ?? 0} editar={editando} fimPadrao={dayKey(addDays(new Date(), 13))}
           onClose={() => { setEditando(null); if (voltarAoDetalhe) { setMetaAberta(voltarAoDetalhe); setVoltarAoDetalhe(null); } }}
-          onSalva={(m) => { setMetas((l) => l.map((x) => (x.id === m.id ? m : x))); setEditando(null); if (voltarAoDetalhe) { setMetaAberta(voltarAoDetalhe); setVoltarAoDetalhe(null); } }} />
+          onSalva={(m) => { setMetas((l) => l.map((x) => (x.id === m.id ? m : x))); setEditando(null); if (m.tipo === "lidas" && !junta) void juntarLeitura(true); if (voltarAoDetalhe) { setMetaAberta(voltarAoDetalhe); setVoltarAoDetalhe(null); } }} />
       )}
       {novaMeta && registro && (
         <NovaMeta temporadaId={registro.id!} livros={livros} pastas={pastas} aulas={aulas} baralhos={baralhos} posicao={minhasMetas.length}
           soContagem={grandes >= 3} fimPadrao={dayKey(addDays(new Date(), 13))}
-          onClose={() => setNovaMeta(false)} onSalva={(m) => { setMetas((l) => [...l, m]); setNovaMeta(false); }} />
+          onClose={() => setNovaMeta(false)} onSalva={(m) => { setMetas((l) => [...l, m]); setNovaMeta(false); if (m.tipo === "lidas" && !junta) void juntarLeitura(true); }} />
       )}
     </Page>
   );

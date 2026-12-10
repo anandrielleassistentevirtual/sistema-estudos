@@ -39,7 +39,7 @@ export function DetalheDaMeta({ meta, cor, area, resumo, comecaEm, hoje, ankiDia
   const [porItem, setPorItem] = useState<Map<string, { palavras: number; segundos: number }>>(new Map());
   const ini = meta.tipo === "contagem" && meta.created_at ? dayKey(new Date(meta.created_at)) : comecaEm;
   const ate = meta.tipo === "contagem" && meta.prazo && meta.prazo < hoje ? meta.prazo : hoje;
-  const unidade = meta.tipo === "livros" || meta.tipo === "aulas" || meta.tipo === "curso" || meta.tipo === "palavras" ? "palavras"
+  const unidade = meta.tipo === "livros" || meta.tipo === "aulas" || meta.tipo === "curso" || meta.tipo === "palavras" || meta.tipo === "lidas" ? "palavras"
     : meta.tipo === "anki" ? (meta.medida === "revisoes" ? "revisões" : "cartões novos")
     : meta.tipo === "contagem" ? meta.unidade || "itens" : "min";
 
@@ -64,6 +64,26 @@ export function DetalheDaMeta({ meta, cor, area, resumo, comecaEm, hoje, ankiDia
         for (const r of linhas) {
           add(r.day, r.words ?? 0);
           const k = (meta.tipo === "livros" ? r.book_id : r.note_id) ?? "";
+          const x = it.get(k) ?? { palavras: 0, segundos: 0 };
+          x.palavras += r.words ?? 0; x.segundos += r.seconds;
+          it.set(k, x);
+        }
+        setPorItem(it);
+      } else if (meta.tipo === "lidas") {
+        // Leitura + Estudos: com itens, o que se leu neles (livros pelo book_id, aulas pelo note_id); sem itens, tudo o que se leu
+        const livrosIds = meta.refs.filter((r) => r.startsWith("b:")).map((r) => r.slice(2));
+        const aulasIds = meta.refs.filter((r) => r.startsWith("a:")).map((r) => r.slice(2));
+        type L = { day: string; words: number | null; seconds: number; book_id: string | null; note_id: string | null };
+        const busca = (q: (de: number, a: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>) => todas<L>(q).catch(() => [] as L[]);
+        const cols = "day,words,seconds,book_id,note_id";
+        const linhas = meta.refs.length
+          ? [...(livrosIds.length ? await busca((de, a) => sb.from("reading_sessions").select(cols).in("book_id", livrosIds).gte("day", ini).order("id").range(de, a)) : []),
+             ...(aulasIds.length ? await busca((de, a) => sb.from("reading_sessions").select(cols).in("note_id", aulasIds).gte("day", ini).order("id").range(de, a)) : [])]
+          : await busca((de, a) => sb.from("reading_sessions").select(cols).is("idioma_livro", null).gte("day", ini).order("id").range(de, a));
+        const it = new Map<string, { palavras: number; segundos: number }>();
+        for (const r of linhas) {
+          add(r.day, r.words ?? 0);
+          const k = r.book_id ?? r.note_id ?? "";
           const x = it.get(k) ?? { palavras: 0, segundos: 0 };
           x.palavras += r.words ?? 0; x.segundos += r.seconds;
           it.set(k, x);
@@ -161,10 +181,10 @@ export function DetalheDaMeta({ meta, cor, area, resumo, comecaEm, hoje, ankiDia
         {resumo.itens && resumo.itens.length > 0 && (
           <>
             <h3 className="text-sm font-medium mt-5 mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
-              <span>{meta.tipo === "livros" ? "Livros" : "Aulas"} <span className="text-[11px] text-muted font-normal">na ordem da meta · previsão pelo seu ritmo</span></span>
+              <span>{meta.tipo === "livros" ? "Livros" : meta.tipo === "lidas" ? "Livros e aulas" : "Aulas"} <span className="text-[11px] text-muted font-normal">na ordem da meta · previsão pelo seu ritmo</span></span>
               {onEditar && (
                 <button className="text-xs font-normal text-muted hover:text-ink underline-offset-2 hover:underline" onClick={onEditar}>
-                  {meta.tipo === "livros" ? "adicionar, trocar ou reordenar livros" : "adicionar ou trocar aulas"}
+                  {meta.tipo === "livros" ? "adicionar, trocar ou reordenar livros" : meta.tipo === "lidas" ? "adicionar ou trocar livros e aulas" : "adicionar ou trocar aulas"}
                 </button>
               )}
             </h3>
@@ -198,7 +218,7 @@ export function DetalheDaMeta({ meta, cor, area, resumo, comecaEm, hoje, ankiDia
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-[11px] text-muted [&>th]:font-normal [&>th]:py-1 [&>th]:px-2 [&>th]:text-right [&>th]:whitespace-nowrap">
-                    <th className="!text-left !pl-0">{meta.tipo === "livros" ? "Livro" : "Aula"}</th>
+                    <th className="!text-left !pl-0">{meta.tipo === "livros" ? "Livro" : meta.tipo === "lidas" ? "Livro / aula" : "Aula"}</th>
                     <th className="w-36">Progresso</th>
                     <th>Lido na season</th>
                     <th>Falta</th>
@@ -212,7 +232,7 @@ export function DetalheDaMeta({ meta, cor, area, resumo, comecaEm, hoje, ankiDia
                     const x = porItem.get(it.id);
                     return (
                       <tr key={it.id} className="border-t border-line tabular-nums [&>td]:py-1.5 [&>td]:px-2 [&>td]:text-right [&>td]:whitespace-nowrap">
-                        <td className={`!text-left !pl-0 !whitespace-normal ${it.feito ? "text-muted line-through" : ""}`}>{it.titulo}</td>
+                        <td className={`!text-left !pl-0 !whitespace-normal ${it.feito ? "text-muted line-through" : ""}`}>{it.titulo}{it.tipo && <span className="ml-1.5 text-[10.5px] text-faint no-underline">{it.tipo}</span>}</td>
                         <td>
                           <span className="inline-flex items-center gap-2 w-full justify-end">
                             <span className="w-20 h-1.5 rounded-full bg-surface-2 overflow-hidden"><span className="block h-full rounded-full" style={{ width: `${pct * 100}%`, background: cor }} /></span>

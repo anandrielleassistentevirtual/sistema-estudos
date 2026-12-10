@@ -12,7 +12,7 @@ import { ppmDosLivros } from "./books";
 import { ppmMedio, porOrdem } from "./estudos";
 import { contaAnki } from "./anki";
 import {
-  AREAS, diasEntre, feitoEm, rendimento, ritmoPorArea, semanasDa, unidadeDe,
+  AREAS, areaEfetiva, diasEntre, feitoEm, registrosDa, rendimento, ritmoPorArea, semanasDa, unidadeDe,
   type Area, type Meta, type Registros, type Temporada, type Unidade,
 } from "./temporadas";
 
@@ -20,7 +20,7 @@ export interface Livro { id: string; title: string; author: string | null; word_
 export interface AulaT { id: string; title: string; pasta_id: string | null; palavras: number; progresso: number; situacao: "pendente" | "lendo" | "concluida"; ordem?: number | null }
 export interface BaralhoT { nome: string; total: number }
 export interface AnkiDia { day: string; baralho: string; reviews: number; criados: number }
-export interface ItemDaMeta { id: string; titulo: string; total: number; falta: number; feito: boolean; quando?: string; ok?: boolean }
+export interface ItemDaMeta { id: string; titulo: string; total: number; falta: number; feito: boolean; quando?: string; ok?: boolean; tipo?: "livro" | "aula" }
 
 export const fmtData = (k: string) => parseDay(k).toLocaleDateString("pt-BR", { day: "numeric", month: "short" });
 /** Arredonda um plano para um número redondo na unidade. */
@@ -71,13 +71,16 @@ export async function carregarDadosDasMetas(desde: string): Promise<DadosDasMeta
 
 /** O plano de cada área: o que você escolheu; sem escolha, o seu ritmo real arredondado. */
 export function planoCompletoDe(t: Temporada, reg: Registros): Record<Area, number> {
-  const ritmo = ritmoPorArea(reg, (a) => unidadeDe(t, a));
-  return Object.fromEntries(AREAS.map((a) => [a.id, t.plano[a.id] ?? redondo(ritmo[a.id], unidadeDe(t, a.id))])) as Record<Area, number>;
+  const ritmo = ritmoPorArea(registrosDa(t, reg), (a) => unidadeDe(t, a));
+  // Leitura e Estudos juntos: o plano dos Estudos está dentro do da Leitura
+  return Object.fromEntries(AREAS.map((a) => [a.id, t.leitura_junta && a.id === "estudos" ? 0 : t.plano[a.id] ?? redondo(ritmo[a.id], unidadeDe(t, a.id))])) as Record<Area, number>;
 }
 
 /** As contas das metas de uma Season. */
-export function calculoDasMetas(t: Temporada, reg: Registros, planoCompleto: Record<Area, number>, d: DadosDasMetas) {
+export function calculoDasMetas(t: Temporada, regBruto: Registros, planoCompleto: Record<Area, number>, d: DadosDasMetas) {
   const { livros, aulas, pastas, ankiDias, baralhos, ppm } = d;
+  // com Leitura e Estudos juntos, os Estudos contam na Leitura (juntar de novo registros já juntos não muda nada)
+  const reg = registrosDa(t, regBruto);
   const hoje = dayKey();
   const u = (a: Area) => unidadeDe(t, a);
   const plano = (a: Area) => planoCompleto[a];
@@ -95,7 +98,7 @@ export function calculoDasMetas(t: Temporada, reg: Registros, planoCompleto: Rec
   const natural = (a: Area): Unidade => (a === "idiomas" ? "cartoes" : a === "pesquisa" || a === "exercicio" ? "min" : "palavras");
   const ritmoNat = ritmoPorArea(reg, natural);
   /** palavras (ou cartões) por minuto de cada área */
-  const porMinuto = (a: Area) => (a === "leitura" ? ppm.livros : a === "estudos" ? ppm.estudos : rend[a] || 1);
+  const porMinuto = (a: Area) => (a === "leitura" ? (t.leitura_junta ? rend.leitura || ppm.livros : ppm.livros) : a === "estudos" ? ppm.estudos : rend[a] || 1);
   /** converte uma quantidade de uma unidade para outra, numa área */
   const converte = (v: number, de: Unidade, para: Unidade, a: Area) =>
     de === para ? v : de === "min" ? v * porMinuto(a) : para === "min" ? v / porMinuto(a) : v;
@@ -116,8 +119,8 @@ export function calculoDasMetas(t: Temporada, reg: Registros, planoCompleto: Rec
     return { ...base, estado: "fora" as Estado, texto: `não cabe: precisa ${q(precisa)}/dia, você faz ${q(real)}, plano ${q(noPlano)}` };
   }
   /** itens lidos em sequência (livros ou aulas): quando termina cada um, no seu ritmo real */
-  function emSequencia(a: Area, itens: { titulo: string; total: number; falta: number; feito: boolean }[]) {
-    const porDia = ritmoNat[a] || planoEm(a, "palavras");
+  function emSequencia(a: Area, itens: { titulo: string; total: number; falta: number; feito: boolean }[], ritmoDia?: number) {
+    const porDia = ritmoDia || ritmoNat[a] || planoEm(a, "palavras");
     let acum = 0;
     const linhas = itens.map((i) => {
       acum += i.falta;
@@ -144,7 +147,7 @@ export function calculoDasMetas(t: Temporada, reg: Registros, planoCompleto: Rec
 
   function previsao(m: Meta): Previsao {
     if (m.tipo === "livros" || m.tipo === "aulas" || m.tipo === "curso") {
-      const a: Area = m.tipo === "livros" ? "leitura" : "estudos";
+      const a: Area = areaEfetiva(t, m.tipo === "livros" ? "leitura" : "estudos");
       const itens = m.tipo === "livros"
         ? m.refs.map((id) => livros.find((b) => b.id === id)).filter((b): b is Livro => !!b).map((b) => {
             const total = b.word_count ?? 0, lido = b.status === "lido";
@@ -221,6 +224,58 @@ export function calculoDasMetas(t: Temporada, reg: Registros, planoCompleto: Rec
         resumo: c.falta <= 0 ? `${c.feitos} de ${m.alvo} ${un} · concluída`
           : `${c.feitos} de ${m.alvo} ${un} · faltam ${c.falta} em ${c.restantes} ${c.restantes === 1 ? "dia" : "dias"} → ${q(c.precisa)}/dia`
             + (c.atraso >= 1 ? ` · ${Math.floor(c.atraso)} atrasada${Math.floor(c.atraso) > 1 ? "s" : ""}` : c.feitos > c.esperadoHoje ? " · adiantado" : " · em dia") };
+    }
+    if (m.tipo === "lidas") {
+      // Leitura + Estudos: o ritmo, o plano e o feito são a soma das duas áreas (palavras lidas)
+      const soma = (f: (a: Area) => number) => f("leitura") + f("estudos");
+      const real = soma((a) => ritmoNat[a]);
+      const noPlano = soma((a) => planoEm(a, "palavras"));
+      if (m.refs.length) {
+        const itens: (ItemDaMeta & { tipo: "livro" | "aula" })[] = [];
+        for (const r of m.refs) {
+          const id = r.slice(2);
+          if (r.startsWith("b:")) {
+            const b = livros.find((x) => x.id === id);
+            if (!b) continue;
+            const total = b.word_count ?? 0, lido = b.status === "lido";
+            itens.push({ id, titulo: b.title, total, falta: lido ? 0 : total * (1 - progressoDoLivro(b)), feito: lido, tipo: "livro" });
+          } else {
+            const x = aulas.find((y) => y.id === id);
+            if (!x) continue;
+            itens.push({ id, titulo: x.title, total: x.palavras || 0, falta: faltam(x), feito: x.situacao === "concluida", tipo: "aula" });
+          }
+        }
+        const seq = emSequencia("leitura", itens, real || noPlano);
+        const av = avalia("leitura", seq.falta, "palavras", real, noPlano);
+        const feitos = itens.filter((i) => i.feito).length;
+        const nL = itens.filter((i) => i.tipo === "livro").length, nA = itens.length - nL;
+        const deQue = nL && nA ? "livros e aulas" : nL ? "livros lidos" : "aulas feitas";
+        const pend = seq.linhas.filter((l) => l.quando !== "✓");
+        const muitas = pend.length > 3;
+        return {
+          linhas: muitas ? pend.slice(0, 3) : seq.linhas, mais: muitas ? pend.length - 3 : 0, pct: seq.pct, estado: av.estado,
+          falta: seq.falta, un: "palavras", noTotal: !!t.leitura_junta, selo: SELO[av.estado], precisaN: av.precisa, ritmoN: av.real,
+          itens: itens.map((i, k) => ({ ...i, quando: seq.linhas[k]?.quando, ok: seq.linhas[k]?.ok })),
+          numeros: [
+            { valor: `${feitos}/${itens.length}`, rotulo: deQue },
+            { valor: N(av.precisa), rotulo: "precisa/dia", cor: COR[av.estado] },
+            { valor: N(av.real), rotulo: "seu ritmo/dia" },
+          ],
+          sub: seq.falta > 0 ? `faltam ${nf.format(Math.round(seq.falta))} palavras` : "tudo feito",
+          resumo: `${feitos} de ${itens.length} feitos${nL && nA ? ` (${nL} ${nL === 1 ? "livro" : "livros"}, ${nA} ${nA === 1 ? "aula" : "aulas"})` : ""} · faltam ${nf.format(Math.round(seq.falta))} palavras · ${av.texto}`,
+        };
+      }
+      const feito = soma((a) => feitoNaTemporada(a, "palavras"));
+      const falta = Math.max(0, m.alvo - feito);
+      const av = avalia("leitura", falta, "palavras", real, noPlano);
+      return { linhas: [], estado: av.estado, pct: m.alvo ? Math.min(1, feito / m.alvo) : 0, falta, un: "palavras", noTotal: !!t.leitura_junta,
+        selo: SELO[av.estado], sub: falta > 0 ? `faltam ${nf.format(falta)} palavras` : "meta batida", precisaN: av.precisa, ritmoN: av.real,
+        numeros: [
+          { valor: `${N(feito)}/${N(m.alvo)}`, rotulo: "palavras lidas" },
+          { valor: N(av.precisa), rotulo: "precisa/dia", cor: COR[av.estado] },
+          { valor: N(av.real), rotulo: "seu ritmo/dia" },
+        ],
+        resumo: `${nf.format(feito)} de ${nf.format(m.alvo)} palavras lidas (livros, aulas, artigos) · ${av.texto}` };
     }
     if (m.tipo === "palavras") {
       const feito = feitoNaTemporada("escrita", "palavras");

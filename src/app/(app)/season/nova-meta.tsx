@@ -9,11 +9,12 @@ import { nf } from "@/lib/dates";
 import { AREAS, type Area, type Meta } from "@/lib/temporadas";
 
 
-type Tipo = "livros" | "aulas" | "anki" | "palavras" | "horas" | "contagem";
+type Tipo = "livros" | "aulas" | "lidas" | "anki" | "palavras" | "horas" | "contagem";
 type Medida = NonNullable<Meta["medida"]>;
 const TIPOS: { id: Tipo; nome: string; exemplo: string }[] = [
   { id: "livros", nome: "Livros", exemplo: "ler estes livros" },
   { id: "aulas", nome: "Aulas", exemplo: "fazer estas aulas" },
+  { id: "lidas", nome: "Leitura + Estudos", exemplo: "livros e aulas na mesma meta, ou N palavras lidas (livros, aulas, artigos…)" },
   { id: "anki", nome: "Anki", exemplo: "um baralho chegar a N cartões" },
   { id: "palavras", nome: "Escrita", exemplo: "escrever N palavras" },
   { id: "horas", nome: "Horas", exemplo: "N horas numa área" },
@@ -28,6 +29,7 @@ const MEDIDAS: { id: Medida; nome: string; dica: string }[] = [
 function nomeAutomatico(tipo: Tipo, n: number, alvo: string, area: Area, baralho: string, medida: Medida, unidade = "", prazo = "") {
   const N = alvo ? nf.format(Number(alvo)) : "N";
   if (tipo === "contagem") return `${N} ${unidade || "itens"}${prazo ? ` até ${prazo.slice(8, 10)}/${prazo.slice(5, 7)}` : ""}`;
+  if (tipo === "lidas") return n ? `Ler e estudar ${n} ${n === 1 ? "item" : "itens"}` : `Ler ${N} palavras`;
   return tipo === "livros" ? `Ler ${n} ${n === 1 ? "livro" : "livros"}`
     : tipo === "aulas" ? `Fazer ${n} ${n === 1 ? "aula" : "aulas"}`
     : tipo === "anki" ? (medida === "total" ? `${baralho || "Baralho"} com ${N} cartões` : medida === "criados" ? `${N} cartões novos em ${baralho || "…"}` : `${N} revisões em ${baralho || "…"}`)
@@ -57,17 +59,22 @@ export function NovaMeta({ temporadaId, livros, pastas, aulas, baralhos, posicao
       return { tipo: "aulas" as Tipo, pasta: p, aulas: daPasta(p).filter((a) => a.situacao !== "concluida").map((a) => a.id) };
     }
     if (editar?.tipo === "aulas") return { tipo: "aulas" as Tipo, pasta: aulas.find((a) => a.id === editar.refs[0])?.pasta_id ?? "", aulas: editar.refs };
+    if (editar?.tipo === "lidas") {
+      const as = editar.refs.filter((r) => r.startsWith("a:")).map((r) => r.slice(2));
+      return { tipo: "lidas" as Tipo, pasta: aulas.find((a) => a.id === as[0])?.pasta_id ?? "", aulas: as };
+    }
     return { tipo: (editar?.tipo ?? (soContagem ? "contagem" : "livros")) as Tipo, pasta: "", aulas: [] as string[] };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [tipo, setTipo] = useState<Tipo>(ini.tipo);
-  const [escolhidos, setEscolhidos] = useState<string[]>(editar?.tipo === "livros" ? editar.refs : []);
+  const [escolhidos, setEscolhidos] = useState<string[]>(editar?.tipo === "livros" ? editar.refs
+    : editar?.tipo === "lidas" ? editar.refs.filter((r) => r.startsWith("b:")).map((r) => r.slice(2)) : []);
   const [busca, setBusca] = useState("");
   const [pasta, setPasta] = useState(ini.pasta);
   const [aulasSel, setAulasSel] = useState<string[]>(ini.aulas);
   const [baralho, setBaralho] = useState(editar?.tipo === "anki" ? editar.refs[0] ?? "" : baralhos[0]?.nome ?? "");
   const [medida, setMedida] = useState<Medida>(editar?.medida ?? "total");
-  const [alvo, setAlvo] = useState(editar && ["palavras", "horas", "anki", "contagem"].includes(editar.tipo) ? String(editar.alvo) : "");
+  const [alvo, setAlvo] = useState(editar && ["palavras", "horas", "anki", "contagem", "lidas"].includes(editar.tipo) && editar.alvo ? String(editar.alvo) : "");
   const [unidade, setUnidade] = useState(editar?.unidade ?? "aulas");
   const [prazo, setPrazo] = useState(editar?.prazo ?? fimPadrao ?? "");
   const [area, setArea] = useState<Area>(editar?.tipo === "horas" ? editar.area : "idiomas");
@@ -89,7 +96,7 @@ export function NovaMeta({ temporadaId, livros, pastas, aulas, baralhos, posicao
   const palavrasAulas = aulas.filter((a) => aulasSel.includes(a.id)).reduce((n, a) => n + faltam(a), 0);
   const totalBaralho = baralhos.find((b) => b.nome === baralho)?.total;
 
-  const n = tipo === "livros" ? escolhidos.length : aulasSel.length;
+  const n = tipo === "livros" ? escolhidos.length : tipo === "lidas" ? escolhidos.length + aulasSel.length : aulasSel.length;
   const sugestao = nomeAutomatico(tipo, n, alvo, area, baralho, medida, unidade, prazo);
 
   function escolherPasta(id: string) {
@@ -101,18 +108,21 @@ export function NovaMeta({ temporadaId, livros, pastas, aulas, baralhos, posicao
     setErro(null);
     const m: Meta = {
       temporada_id: temporadaId, posicao: editar?.posicao ?? posicao, tipo,
-      area: tipo === "livros" ? "leitura" : tipo === "aulas" ? "estudos" : tipo === "anki" ? "idiomas" : tipo === "palavras" ? "escrita" : area,
+      area: tipo === "livros" || tipo === "lidas" ? "leitura" : tipo === "aulas" ? "estudos" : tipo === "anki" ? "idiomas" : tipo === "palavras" ? "escrita" : area,
       ...(tipo === "contagem" ? { prazo: prazo || null, unidade: unidade.trim() || "itens" } : {}),
       titulo: titulo.trim() || sugestao,
-      alvo: ["palavras", "horas", "anki", "contagem"].includes(tipo) ? Number(alvo.replace(/\./g, "").replace(",", ".")) || 0 : 0,
+      // Leitura + Estudos com livros/aulas escolhidos: a meta são os itens (o alvo em palavras é só para a meta sem itens)
+      alvo: ["palavras", "horas", "anki", "contagem"].includes(tipo) || (tipo === "lidas" && n === 0) ? Number(alvo.replace(/\./g, "").replace(",", ".")) || 0 : 0,
       // as aulas ficam na ordem do curso
-      refs: tipo === "livros" ? escolhidos : tipo === "aulas" ? aulas.filter((a) => aulasSel.includes(a.id)).map((a) => a.id) : tipo === "anki" ? [baralho]
+      refs: tipo === "lidas" ? [...escolhidos.map((id) => `b:${id}`), ...aulas.filter((a) => aulasSel.includes(a.id)).map((a) => `a:${a.id}`)]
+        : tipo === "livros" ? escolhidos : tipo === "aulas" ? aulas.filter((a) => aulasSel.includes(a.id)).map((a) => a.id) : tipo === "anki" ? [baralho]
         : tipo === "contagem" ? (editar?.tipo === "contagem" ? editar.refs : []) : [],
       medida: tipo === "anki" ? medida : null,
     };
     if (tipo === "livros" && !escolhidos.length) return setErro("Escolha pelo menos um livro.");
     if (tipo === "aulas" && !aulasSel.length) return setErro("Marque pelo menos uma aula.");
     if (tipo === "anki" && !baralho) return setErro("Escolha o baralho.");
+    if (tipo === "lidas" && n === 0 && !m.alvo) return setErro("Escolha livros e aulas, ou diga quantas palavras quer ler.");
     if (["palavras", "horas", "anki", "contagem"].includes(tipo) && !m.alvo) return setErro("Diga quanto.");
     if (tipo === "contagem" && !prazo) return setErro("Diga até quando.");
     const sb = supabase();
@@ -137,9 +147,12 @@ export function NovaMeta({ temporadaId, livros, pastas, aulas, baralhos, posicao
           ))}
         </div>
 
-        {tipo === "livros" && (
+        {tipo === "lidas" && (
+          <p className="text-xs text-muted">Livros e aulas na mesma meta: o que falta, o ritmo e o plano somam as duas coisas. Na season, Leitura e Estudos passam a contar juntos (palavras lidas).</p>
+        )}
+        {(tipo === "livros" || tipo === "lidas") && (
           <div className="space-y-2 text-sm">
-            <span className="label">Livros da Biblioteca, na ordem em que vai ler</span>
+            <span className="label">{tipo === "lidas" ? "Livros da Biblioteca" : "Livros da Biblioteca, na ordem em que vai ler"}</span>
             {escolhidos.length > 0 && (
               <ol className="space-y-1">
                 {escolhidos.map((id, i) => {
@@ -178,7 +191,7 @@ export function NovaMeta({ temporadaId, livros, pastas, aulas, baralhos, posicao
           </div>
         )}
 
-        {tipo === "aulas" && (
+        {(tipo === "aulas" || tipo === "lidas") && (
           <div className="space-y-2 text-sm">
             <label className="block"><span className="label">Curso (pasta dos Estudos)</span>
               <select className="input mt-1" value={pasta} onChange={(e) => escolherPasta(e.target.value)}>
@@ -271,6 +284,12 @@ export function NovaMeta({ temporadaId, livros, pastas, aulas, baralhos, posicao
               </select></label>
             <p className="text-xs text-muted">Cada dia você marca o que fez com “+1”; a meta mostra se está em dia e quanto precisa por dia.</p>
           </div>
+        )}
+
+        {tipo === "lidas" && n === 0 && (
+          <label className="block text-sm"><span className="label">Ou, sem escolher itens: palavras lidas na season</span>
+            <input className="input mt-1" inputMode="numeric" value={alvo} onChange={(e) => setAlvo(e.target.value.replace(/\D/g, ""))} placeholder="ex.: 300000" />
+            <span className="block text-xs text-muted mt-1">Conta tudo o que você ler no sistema: livros, aulas, artigos.</span></label>
         )}
 
         {tipo === "palavras" && (

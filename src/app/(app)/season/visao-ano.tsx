@@ -16,7 +16,7 @@ import { ehMar } from "@/lib/tempo";
 import { corDaNota } from "@/lib/cores";
 import { EstacaoIcone } from "@/components/estacao-icone";
 import {
-  AREAS, carregarTemporadas, diasEntre, estacaoDe, execucaoDaSemana, feitoEm, limites, nomeDaTemporada, rendimento,
+  AREAS, carregarTemporadas, diasEntre, estacaoDe, execucaoDaSemana, feitoEm, limites, nomeDaTemporada, registrosDa, rendimento,
   semanasDa, tempoPorArea, vizinha, type Area, type Estacao, type Meta, type Registros, type Temporada,
 } from "@/lib/temporadas";
 
@@ -92,6 +92,17 @@ export function VisaoAno({ onAbrir }: { onAbrir: (e: Estacao, ano: number) => vo
         const tot = ls.reduce((n, b) => n + (b.word_count ?? 0), 0);
         return tot ? ls.reduce((n, b) => n + (b.word_count ?? 0) * progressoDoLivro(b), 0) / tot : ls.length ? ls.filter((b) => b.status === "lido").length / ls.length : 0;
       }
+      if (m.tipo === "lidas") {
+        if (!m.refs.length) return m.alvo ? Math.min(1, (feitoEm(d!.reg, "leitura", "palavras", de, ate) + feitoEm(d!.reg, "estudos", "palavras", de, ate)) / m.alvo) : 0;
+        // livros e aulas juntos: a fração das palavras já lidas
+        let tot = 0, lido = 0;
+        for (const r of m.refs) {
+          const id = r.slice(2);
+          if (r.startsWith("b:")) { const b = d!.livros.find((x) => x.id === id); if (b) { tot += b.word_count ?? 0; lido += (b.word_count ?? 0) * progressoDoLivro(b); } }
+          else { const a = d!.aulas.find((x) => x.id === id); if (a) { tot += a.palavras || 0; lido += (a.palavras || 0) - faltam(a); } }
+        }
+        return tot ? lido / tot : 0;
+      }
       if (m.tipo === "aulas" || m.tipo === "curso") {
         const as = m.tipo === "aulas" ? m.refs.map((id) => d!.aulas.find((a) => a.id === id)).filter((a): a is AulaA => !!a)
           : d!.aulas.filter((a) => a.pasta_id && subarvore(m.refs[0] ?? "", filhos).has(a.pasta_id));
@@ -120,9 +131,9 @@ export function VisaoAno({ onAbrir }: { onAbrir: (e: Estacao, ano: number) => vo
       // execução: a média das notas das semanas (só com plano salvo)
       let exec: number | null = null;
       if (t && comecou) {
-        const plano = Object.fromEntries(AREAS.map((a) => [a.id, t.plano[a.id] ?? 0])) as Record<Area, number>;
+        const plano = Object.fromEntries(AREAS.map((a) => [a.id, t.leitura_junta && a.id === "estudos" ? 0 : t.plano[a.id] ?? 0])) as Record<Area, number>;
         const notas = semanasDa(t).execucao.filter((w) => w.de <= hoje)
-          .map((w) => execucaoDaSemana(d.reg, t, plano, w.de, w.ate > hoje ? hoje : w.ate, rend)).filter((n): n is number => n !== null);
+          .map((w) => execucaoDaSemana(registrosDa(t, d.reg), t, plano, w.de, w.ate > hoje ? hoje : w.ate, rend)).filter((n): n is number => n !== null);
         exec = notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : null;
       }
       const metas = t ? d.metas.filter((m) => m.temporada_id === t.id).map((m) => ({ m, pct: pctMeta(m, t.comeca_em, ate) })) : [];

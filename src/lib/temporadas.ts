@@ -59,14 +59,17 @@ export interface Temporada {
   plano: Partial<Record<Area, number>>; // por dia, na unidade da área
   unidades?: Partial<Record<Area, Unidade>> | null;
   nota?: string;
+  /** Leitura e Estudos contam juntos (palavras lidas): um plano só, a nota da semana e o "Hoje" somados */
+  leitura_junta?: boolean | null;
 }
 
 export interface Meta {
   id?: string;
   temporada_id?: string;
   area: Area;
-  /** livros; aulas escolhidas; curso (a pasta inteira, metas antigas); palavras escritas; horas numa área; cartões do Anki */
-  tipo: "livros" | "aulas" | "curso" | "palavras" | "horas" | "anki" | "contagem";
+  /** livros; aulas escolhidas; curso (a pasta inteira, metas antigas); palavras escritas; horas numa área; cartões do Anki;
+   *  lidas = Leitura + Estudos: livros e aulas na mesma lista (refs "b:<id>" e "a:<id>") ou, sem itens, N palavras lidas na season */
+  tipo: "livros" | "aulas" | "curso" | "palavras" | "horas" | "anki" | "contagem" | "lidas";
   titulo: string;
   alvo: number;
   refs: string[];
@@ -163,6 +166,16 @@ export async function tempoPorArea(desde: string): Promise<Registros> {
   return { seg, qtd, segQ };
 }
 
+/** Leitura e Estudos juntos: os Estudos (tempo, palavras) passam para a Leitura, e a área Estudos fica zerada. */
+export function juntarLeitura(r: Registros): Registros {
+  const junta = (m: PorDia): PorDia => new Map([...m].map(([dia, v]) => [dia, { ...v, leitura: v.leitura + v.estudos, estudos: 0 }]));
+  return { seg: junta(r.seg), qtd: junta(r.qtd), segQ: junta(r.segQ) };
+}
+/** Os registros como a season os conta (juntos, se ela junta Leitura e Estudos). */
+export const registrosDa = (t: Pick<Temporada, "leitura_junta">, r: Registros): Registros => (t.leitura_junta ? juntarLeitura(r) : r);
+/** A área em que uma meta conta: com Leitura e Estudos juntos, as metas dos Estudos contam na Leitura. */
+export const areaEfetiva = (t: Pick<Temporada, "leitura_junta">, a: Area): Area => (t.leitura_junta && a === "estudos" ? "leitura" : a);
+
 /** Por dia em cada área nos últimos `dias` (contando a partir do primeiro registro), na unidade de cada área. */
 export function ritmoPorArea(r: Registros, unidade: (a: Area) => Unidade = () => "min", dias = 28): Record<Area, number> {
   const hoje = new Date();
@@ -227,7 +240,7 @@ export function execucaoDaSemana(r: Registros, t: Pick<Temporada, "unidades">, p
 export async function carregarTemporadas(): Promise<{ temporadas: Temporada[]; metas: Meta[] }> {
   const sb = supabase();
   const [t, m] = await Promise.all([
-    sb.from("temporadas").select("id,ano,estacao,inicio,fim,comeca_em,plano,unidades,nota").order("inicio"),
+    sb.from("temporadas").select("id,ano,estacao,inicio,fim,comeca_em,plano,unidades,nota,leitura_junta").order("inicio"),
     sb.from("temporada_metas").select("id,temporada_id,area,tipo,titulo,alvo,refs,posicao,medida,prazo,unidade,created_at").order("posicao").order("created_at"),
   ]);
   return { temporadas: (t.data as Temporada[] | null) ?? [], metas: (m.data as Meta[] | null) ?? [] };
