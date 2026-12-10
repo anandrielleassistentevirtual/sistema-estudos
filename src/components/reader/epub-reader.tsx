@@ -3,7 +3,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { countWords } from "@/lib/text";
 import { repararCapitulo } from "./epub-reparo";
-import { coresDoFoco, cssDoFoco, ligarFocoFrase, modoEfetivo, temMouse } from "./foco-trecho";
+import { aoVerMouse, coresDoFoco, cssDoFoco, ligarFocoFrase, modoEfetivo, temMouse } from "./foco-trecho";
 import { aoDesfazerSelecao, FONTS, fundoEscuro, HL_COLORS, ReaderHandle, ReaderProps, THEMES, semVariaveis, themeColors } from "./types";
 
 type Pos = { index: number; page: number; total: number };
@@ -147,7 +147,9 @@ export const EpubReader = forwardRef<ReaderHandle, ReaderProps>(function EpubRea
           const doc: Document = contents.document;
           docsFoco.current.set(doc, null);
           aplicarFoco(doc);
-          contents.on?.("destroy", () => { docsFoco.current.get(doc)?.(); docsFoco.current.delete(doc); });
+          // o navegador não disse que há mouse: o primeiro movimento dele no capítulo liga o foco
+          const semMouse = temMouse() ? null : aoVerMouse(refazerFoco, doc);
+          contents.on?.("destroy", () => { semMouse?.(); docsFoco.current.get(doc)?.(); docsFoco.current.delete(doc); });
         } catch {}
       });
       // cada capítulo é um iframe: desfazer a seleção lá dentro também fecha a barra de anotação
@@ -312,10 +314,15 @@ export const EpubReader = forwardRef<ReaderHandle, ReaderProps>(function EpubRea
     docsFoco.current.get(doc)?.();
     docsFoco.current.set(doc, modo === "frase" ? ligarFocoFrase(doc, () => doc.body, coresDoFoco(t.bg, p.theme === "escuro")) : null);
   }
+  /** o foco de novo em todos os capítulos abertos (mudou a preferência ou apareceu o mouse) */
+  function refazerFoco() {
+    for (const d of docsFoco.current.keys()) { try { aplicarFoco(d); } catch {} }
+  }
+  useEffect(() => (temMouse() ? undefined : aoVerMouse(refazerFoco)), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     applyPrefs();
     drawAnnotations();
-    for (const d of docsFoco.current.keys()) { try { aplicarFoco(d); } catch {} }
+    refazerFoco();
     // a coluna muda de largura com o zoom: o leitor refaz as páginas
     try { rendition.current?.resize?.(); } catch {}
   }, [props.prefs]); // eslint-disable-line react-hooks/exhaustive-deps

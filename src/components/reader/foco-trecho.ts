@@ -23,8 +23,28 @@ export function suportaFrase(win: Window | null | undefined = typeof window !== 
   return !!c?.supports && (c.supports("backdrop-filter: blur(1px)") || c.supports("-webkit-backdrop-filter: blur(1px)"));
 }
 
-/** Com mouse (hover de verdade)? */
-export const temMouse = () => typeof matchMedia === "function" && matchMedia("(hover: hover) and (pointer: fine)").matches;
+/** já passou um mouse (ou trackpad) por esta página? */
+let mouseVisto = false;
+
+/**
+ * Com mouse (hover de verdade)? Vale o mouse principal, qualquer mouse ligado (notebook com tela de toque, tablet com
+ * trackpad: lá o navegador diz que o principal é o toque) ou um mouse que já se mexeu na página.
+ */
+export const temMouse = () => mouseVisto || (typeof matchMedia === "function" &&
+  (matchMedia("(hover: hover) and (pointer: fine)").matches || matchMedia("(any-hover: hover) and (any-pointer: fine)").matches));
+
+/** Avisa (uma vez) quando um mouse se mexe em `alvo` — para ligar o foco mesmo onde o navegador não disse que há mouse. */
+export function aoVerMouse(cb: () => void, alvo: Window | Document | null = typeof window !== "undefined" ? window : null): () => void {
+  if (!alvo) return () => {};
+  const f = (e: Event) => {
+    if ((e as PointerEvent).pointerType !== "mouse") return;
+    alvo.removeEventListener("pointermove", f);
+    mouseVisto = true;
+    cb();
+  };
+  alvo.addEventListener("pointermove", f, { passive: true });
+  return () => alvo.removeEventListener("pointermove", f);
+}
 
 /** O modo que vale neste navegador (frase sem suporte → parágrafo; sem mouse → desligado). */
 export function modoEfetivo(m: ModoFoco | undefined, win?: Window | null): ModoFoco {
@@ -338,10 +358,19 @@ export function cssDoFoco(raiz: string, cores: { fg: string; relevo: string; som
   const P = `${raiz}[data-foco="paragrafo"]`, F = `${raiz}[data-foco="frase"]`;
   // a pílula da frase: fundo na cor da página (cobre o borrão das vizinhas), contorno fino e sombra leve
   const pilula = cores.contorno ?? "none";
-  const filhos = blocos.split(",").map((b) => b.replace(":scope", "").trim() || "> *");
+  // separa os blocos nas vírgulas de fora dos parênteses (":is(ul, ol) > li" fica inteiro)
+  const partes: string[] = [];
+  let nivel = 0, atual = "";
+  for (const c of blocos) {
+    if (c === "(") nivel++;
+    if (c === ")") nivel--;
+    if (c === "," && nivel === 0) { partes.push(atual); atual = ""; } else atual += c;
+  }
+  partes.push(atual);
+  const filhos = partes.map((b) => b.replace(":scope", "").trim() || "> *");
   const sel = (base: string, suf = "") => filhos.map((b) => `${base} ${b}${suf}`).join(", ");
+  // (só entra na página quando há mouse: sem mouse o leitor nem liga o foco — ver temMouse/aoVerMouse)
   return `
-@media (hover: hover) and (pointer: fine) {
   ${sel(P)} {
     filter: blur(2.6px); opacity: .5${imp}; border-radius: 6px; position: relative;
     /* ao sair de um parágrafo, espera um instante antes de nublar (o vão entre parágrafos não pisca) */
@@ -366,5 +395,5 @@ export function cssDoFoco(raiz: string, cores: { fg: string; relevo: string; som
     background-color: ${cores.bg ?? "transparent"}; box-shadow: ${pilula};
   }
   ${F}[data-selecao="1"] .frase { filter: none; opacity: 1; }
-}`;
+`;
 }

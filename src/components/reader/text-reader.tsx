@@ -7,7 +7,7 @@ import { aoDesfazerSelecao, FONTS, fundoEscuro, HL_COLORS, ReaderHandle, ReaderP
 import { paginar } from "./paginar";
 import { chamadasTxt, extrairNotas, prepararMd } from "./notas-do-livro";
 import { aplicarLigacoes, ligarNotas } from "./notas-auto";
-import { coresDoFoco, cssDoFoco, frasesHtml, rehypeFrases, temMouse } from "./foco-trecho";
+import { aoVerMouse, coresDoFoco, cssDoFoco, frasesHtml, rehypeFrases, temMouse } from "./foco-trecho";
 import { MargemNota } from "./margem-nota";
 import { marcarHtml, rehypeDestaques } from "./destaques";
 import { carregarMargens, chavesDasPaginas, levaMargem, type Margem } from "@/lib/margens";
@@ -118,7 +118,10 @@ export const TextReader = forwardRef<ReaderHandle, ReaderProps>(function TextRea
   // foco no trecho: o modo que vale aqui (sem mouse → desligado)
   const [modoFoco, setModoFoco] = useState<"off" | "paragrafo" | "frase">("off");
   // (aqui a frase é feita com trechos e CSS comum: funciona em qualquer navegador)
-  useEffect(() => { setModoFoco(temMouse() ? props.prefs.foco ?? "off" : "off"); }, [props.prefs.foco]);
+  const [mouse, setMouse] = useState(false);
+  // o navegador nem sempre diz que há mouse (tela de toque, trackpad): o primeiro movimento do mouse também liga
+  useEffect(() => { if (temMouse()) setMouse(true); else return aoVerMouse(() => setMouse(true)); }, []);
+  useEffect(() => { setModoFoco(mouse ? props.prefs.foco ?? "off" : "off"); }, [props.prefs.foco, mouse]);
   // foco na frase: enquanto há texto selecionado (para levar às anotações), tudo fica legível
   useEffect(() => {
     if (modoFoco !== "frase") return;
