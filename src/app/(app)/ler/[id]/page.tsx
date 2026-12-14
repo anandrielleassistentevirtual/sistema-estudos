@@ -165,7 +165,8 @@ export default function Ler() {
 
   function onWordCount(total: number) {
     const b = bookRef.current;
-    if (b && total > 0 && b.word_count !== total) {
+    // livro já lido guarda a contagem que tem: ela pode ter sido acertada à mão (apêndices que não contam)
+    if (b && total > 0 && b.word_count !== total && (b.status !== "lido" || !b.word_count)) {
       setBook({ ...b, word_count: total });
       fire(supabase().from("books").update({ word_count: total }).eq("id", b.id));
     }
