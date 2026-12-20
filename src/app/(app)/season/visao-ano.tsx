@@ -19,11 +19,14 @@ import {
   AREAS, carregarTemporadas, diasEntre, estacaoDe, execucaoDaSemana, feitoEm, limites, nomeDaTemporada, registrosDa, rendimento,
   semanasDa, tempoPorArea, vizinha, type Area, type Estacao, type Meta, type Registros, type Temporada,
 } from "@/lib/temporadas";
+import { areasAdaptativas, calculoDasMetas, carregarDadosDasMetas, planoCompletoDe, planosDasSemanas, type DadosDasMetas } from "@/lib/metas";
 
 interface LivroA { id: string; title: string; word_count: number | null; progress: number; status: BookStatus; finished_at: string | null }
 interface AulaA { id: string; title: string; palavras: number; progresso: number; situacao: "pendente" | "lendo" | "concluida"; completed_at: string | null; pasta_id: string | null }
 interface AnkiDia { day: string; baralho: string; reviews: number; criados: number }
 interface Dados {
+  /** o que as metas usam (a mesma conta da Season: o plano das áreas com metas vem delas) */
+  dm: DadosDasMetas;
   temporadas: Temporada[]; metas: Meta[]; reg: Registros; livros: LivroA[]; aulas: AulaA[]; pastas: PastaEstudo[];
   ankiDias: AnkiDia[]; totais: Map<string, number>; mar: { day: string; seconds: number }[];
 }
@@ -56,7 +59,8 @@ export function VisaoAno({ onAbrir }: { onAbrir: (e: Estacao, ano: number) => vo
     setD(null);
     (async () => {
       const sb = supabase();
-      const [t, reg, livros, aulas, pastas, ankiDias, conta, sess] = await Promise.all([
+      const [dm, t, reg, livros, aulas, pastas, ankiDias, conta, sess] = await Promise.all([
+        carregarDadosDasMetas(desde),
         carregarTemporadas(),
         tempoPorArea(desde),
         todas<LivroA>((de, ate) => sb.from("books").select("id,title,word_count,progress,status,finished_at").order("id").range(de, ate)),
@@ -69,7 +73,7 @@ export function VisaoAno({ onAbrir }: { onAbrir: (e: Estacao, ano: number) => vo
       ]);
       if (!vivo) return;
       setD({
-        temporadas: t.temporadas, metas: t.metas, reg, livros, aulas, pastas: (pastas.data as PastaEstudo[] | null) ?? [],
+        dm, temporadas: t.temporadas, metas: t.metas, reg, livros, aulas, pastas: (pastas.data as PastaEstudo[] | null) ?? [],
         ankiDias: ankiDias.filter((x) => x.day >= desde),
         totais: new Map((conta?.baralhos ?? []).map((b) => [b.nome, b.total])),
         mar: sess.filter((s) => s.day >= desde && ehMar(s.label, s.mar_titulo_id)),
@@ -130,10 +134,18 @@ export function VisaoAno({ onAbrir }: { onAbrir: (e: Estacao, ano: number) => vo
       for (let k = parseDay(e.inicio); comecou && dayKey(k) <= ate; k = addDays(k, 1)) { const s = segDia(dayKey(k)); seg += s; if (s >= 60) ativos++; }
       // execução: a média das notas das semanas (só com plano salvo)
       let exec: number | null = null;
+      let falta = new Map<Area, number>();
       if (t && comecou) {
-        const plano = Object.fromEntries(AREAS.map((a) => [a.id, t.leitura_junta && a.id === "estudos" ? 0 : t.plano[a.id] ?? 0])) as Record<Area, number>;
+        // a mesma conta da página da Season: o plano escolhido e, nas áreas com metas, o plano que vem delas
+        const reg = registrosDa(t, d.reg);
+        const plano = planoCompletoDe(t, reg);
+        const minhas = d.metas.filter((m) => m.temporada_id === t.id);
+        const calcT = calculoDasMetas(t, reg, plano, d.dm, areasAdaptativas(t, minhas));
+        const planos = planosDasSemanas(t, reg, plano, calcT, minhas);
+        falta = planos.falta;
         const notas = semanasDa(t).execucao.filter((w) => w.de <= hoje)
-          .map((w) => execucaoDaSemana(registrosDa(t, d.reg), t, plano, w.de, w.ate > hoje ? hoje : w.ate, rend)).filter((n): n is number => n !== null);
+          .map((w) => { const p = planos.daSemana(w.de); return execucaoDaSemana(reg, t, p.plano, w.de, w.ate > hoje ? hoje : w.ate, rendimento(reg), p.cumpridas); })
+          .filter((n): n is number => n !== null);
         exec = notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : null;
       }
       const metas = t ? d.metas.filter((m) => m.temporada_id === t.id).map((m) => ({ m, pct: pctMeta(m, t.comeca_em, ate) })) : [];
@@ -142,7 +154,11 @@ export function VisaoAno({ onAbrir }: { onAbrir: (e: Estacao, ano: number) => vo
         const q = comecou ? feitoEm(d.reg, a.id, NATURAL[a.id].u, e.inicio, ate) : 0;
         const pl = t?.plano[a.id];
         const un = t?.unidades?.[a.id] ?? (a.id === "idiomas" ? "cartoes" : a.id === "pesquisa" || a.id === "exercicio" ? "min" : "palavras");
-        const pct = t && pl && comecou ? Math.min(9.99, feitoEm(d.reg, a.id, un, t.comeca_em, ate) / (pl * Math.max(1, diasEntre(t.comeca_em, ate)))) : null;
+        // área com metas: o feito × o feito + o que falta delas; sem metas: o feito × o plano dos dias
+        const f = falta.get(a.id);
+        const feitoT = t && comecou ? feitoEm(registrosDa(t, d.reg), a.id, un, t.comeca_em, ate) : 0;
+        const pct = t && comecou && f !== undefined ? (feitoT + f > 0 ? Math.min(1, feitoT / (feitoT + f)) : null)
+          : t && pl && comecou ? Math.min(9.99, feitoT / (pl * Math.max(1, diasEntre(t.comeca_em, ate)))) : null;
         return [a.id, { seg: s, q, pct }];
       })) as Record<Area, { seg: number; q: number; pct: number | null }>;
       const entre = (iso: string | null) => !!iso && dayKey(new Date(iso)) >= e.inicio && dayKey(new Date(iso)) <= ate;

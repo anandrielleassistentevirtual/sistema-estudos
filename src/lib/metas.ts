@@ -76,8 +76,43 @@ export function planoCompletoDe(t: Temporada, reg: Registros): Record<Area, numb
   return Object.fromEntries(AREAS.map((a) => [a.id, t.leitura_junta && a.id === "estudos" ? 0 : t.plano[a.id] ?? redondo(ritmo[a.id], unidadeDe(t, a.id))])) as Record<Area, number>;
 }
 
-/** As contas das metas de uma Season. */
-export function calculoDasMetas(t: Temporada, regBruto: Registros, planoCompleto: Record<Area, number>, d: DadosDasMetas) {
+/** A meta soma no total da área (o que falta dela vira plano): tudo menos contagens, revisões do Anki e "lidas" separadas. */
+export const entraNoTotal = (t: Pick<Temporada, "leitura_junta">, m: Meta) =>
+  m.tipo === "contagem" ? false : m.tipo === "anki" ? (m.medida ?? "total") !== "revisoes" : m.tipo === "lidas" ? !!t.leitura_junta : true;
+/** As áreas com plano adaptativo: as que têm metas que somam no total (o plano delas vem das metas). */
+export const areasAdaptativas = (t: Pick<Temporada, "leitura_junta">, metasDaSeason: Meta[]) =>
+  new Set(metasDaSeason.filter((m) => entraNoTotal(t, m)).map((m) => areaEfetiva(t, m.area)));
+
+/**
+ * O plano de cada semana. Nas áreas com metas, o plano se adapta: é o que faltava das metas no começo da semana,
+ * dividido pelos dias que restavam da season. Fica fixo durante a semana; adiantar alivia a seguinte e atrasar aperta.
+ * Com as metas entregues, a área não cobra mais nada. Nas outras áreas vale o plano que você escolheu.
+ * (O que faltava no começo da semana = o que falta hoje + o que você fez desde então.)
+ */
+export function planosDasSemanas(t: Temporada, regBruto: Registros, planoCompleto: Record<Area, number>, calc: ReturnType<typeof calculoDasMetas>, metasDaSeason: Meta[]) {
+  const reg = registrosDa(t, regBruto);
+  const falta = new Map<Area, number>();
+  for (const m of metasDaSeason) {
+    if (!entraNoTotal(t, m)) continue;
+    const p = calc.previsao(m);
+    const a = areaEfetiva(t, m.area);
+    falta.set(a, (falta.get(a) ?? 0) + (p.falta > 0.5 ? calc.converte(p.falta, p.un, unidadeDe(t, a), a) : 0));
+  }
+  /** todas as metas que somam no total já foram entregues */
+  const cumpridas = falta.size > 0 && [...falta.values()].every((v) => v <= 0);
+  function daSemana(de: string) {
+    const plano = { ...planoCompleto };
+    for (const [a, f] of falta) {
+      const desde = de > calc.ateHoje ? 0 : feitoEm(reg, a, unidadeDe(t, a), de, calc.ateHoje);
+      plano[a] = (f + desde) / Math.max(1, diasEntre(de, calc.fimExecucao));
+    }
+    return { plano, cumpridas };
+  }
+  return { daSemana, falta, cumpridas };
+}
+
+/** As contas das metas de uma Season. `adaptativas`: as áreas cujo plano vem das metas (ver planosDasSemanas). */
+export function calculoDasMetas(t: Temporada, regBruto: Registros, planoCompleto: Record<Area, number>, d: DadosDasMetas, adaptativas: Set<Area> = new Set()) {
   const { livros, aulas, pastas, ankiDias, baralhos, ppm } = d;
   // com Leitura e Estudos juntos, os Estudos contam na Leitura (juntar de novo registros já juntos não muda nada)
   const reg = registrosDa(t, regBruto);
@@ -103,7 +138,9 @@ export function calculoDasMetas(t: Temporada, regBruto: Registros, planoCompleto
   const converte = (v: number, de: Unidade, para: Unidade, a: Area) =>
     de === para ? v : de === "min" ? v * porMinuto(a) : para === "min" ? v / porMinuto(a) : v;
   const ritmoEm = (a: Area, un: Unidade) => (un === "min" ? ritmoMin[a] : converte(ritmoNat[a], natural(a), un, a));
-  const planoEm = (a: Area, un: Unidade) => converte(plano(a), u(a), un, a);
+  const planoFixoEm = (a: Area, un: Unidade) => converte(plano(a), u(a), un, a);
+  // com o plano vindo das metas, o plano sempre cobre: a pergunta é só se o seu ritmo dá conta
+  const planoEm = (a: Area, un: Unidade) => (adaptativas.has(a) ? Infinity : planoFixoEm(a, un));
 
   /** número curto: 4.276 · 9,9 · 2 */
   const N = (v: number) => (!isFinite(v) ? "—" : nf.format(v > 0 && v < 10 && v % 1 ? Math.round(v * 10) / 10 : Math.round(v)));
@@ -115,12 +152,12 @@ export function calculoDasMetas(t: Temporada, regBruto: Registros, planoCompleto
     const q = (v: number) => (nome ? `${nf.format(Math.round(v))} ${nome}` : fmtQ(v, un, un !== "cartoes"));
     if (!isFinite(precisa)) return { ...base, estado: "fora" as Estado, texto: `a season acabou; faltaram ${q(falta)}` };
     if (precisa <= real) return { ...base, estado: "ok" as Estado, texto: `no seu ritmo: precisa ${q(precisa)}/dia, você faz ${q(real)}` };
-    if (precisa <= noPlano) return { ...base, estado: "risco" as Estado, texto: `em risco: precisa ${q(precisa)}/dia, você faz ${q(real)} (o plano cobre)` };
+    if (precisa <= noPlano) return { ...base, estado: "risco" as Estado, texto: `em risco: precisa ${q(precisa)}/dia, você faz ${q(real)}${isFinite(noPlano) ? " (o plano cobre)" : ""}` };
     return { ...base, estado: "fora" as Estado, texto: `não cabe: precisa ${q(precisa)}/dia, você faz ${q(real)}, plano ${q(noPlano)}` };
   }
   /** itens lidos em sequência (livros ou aulas): quando termina cada um, no seu ritmo real */
   function emSequencia(a: Area, itens: { titulo: string; total: number; falta: number; feito: boolean }[], ritmoDia?: number) {
-    const porDia = ritmoDia || ritmoNat[a] || planoEm(a, "palavras");
+    const porDia = ritmoDia || ritmoNat[a] || planoFixoEm(a, "palavras");
     let acum = 0;
     const linhas = itens.map((i) => {
       acum += i.falta;
@@ -245,7 +282,7 @@ export function calculoDasMetas(t: Temporada, regBruto: Registros, planoCompleto
             itens.push({ id, titulo: x.title, total: x.palavras || 0, falta: faltam(x), feito: x.situacao === "concluida", tipo: "aula" });
           }
         }
-        const seq = emSequencia("leitura", itens, real || noPlano);
+        const seq = emSequencia("leitura", itens, real || soma((a) => planoFixoEm(a, "palavras")));
         const av = avalia("leitura", seq.falta, "palavras", real, noPlano);
         const feitos = itens.filter((i) => i.feito).length;
         const nL = itens.filter((i) => i.tipo === "livro").length, nA = itens.length - nL;

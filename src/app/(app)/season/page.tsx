@@ -4,7 +4,7 @@
  * as semanas e a execução), as metas cabem? (os mesmos cartões do Dashboard) e o plano por área, para ajustar.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { CardHead, Empty, Page } from "@/components/page";
 import { CartaoMeta, gradeDeMetas } from "@/components/cartao-meta";
 import { RowMenu } from "@/components/row-menu";
@@ -14,12 +14,12 @@ import { addDays, dayKey, fmtDuration, nf, nfc, parseDay, weekStart } from "@/li
 import type { PastaEstudo } from "@/lib/estudos";
 import { loadLanguages } from "@/lib/languages";
 import {
-  AREAS, NOME_UNIDADE, UNIDADES, areaEfetiva, carregarTemporadas, registrosDa, detalheDaSemana, diasEntre, estacaoDe, execucaoDaSemana, feitoEm, limites, nomeDaTemporada,
+  AREAS, NOME_UNIDADE, UNIDADES, areaEfetiva, carregarTemporadas, registrosDa, detalheDaSemana, diasEntre, estacaoDe, feitoEm, limites, nomeDaTemporada,
   rendimento, ritmoPorArea, salvarTemporada, semanasDa, tempoPorArea, unidadeDe, vizinha,
   type Area, type Estacao, type Meta, type Registros, type Temporada, type Unidade,
 } from "@/lib/temporadas";
 import { NovaMeta } from "./nova-meta";
-import { COR_ESTADO, calculoDasMetas, carregarDadosDasMetas, fmtData, redondo, type AnkiDia, type AulaT, type BaralhoT, type Livro } from "@/lib/metas";
+import { COR_ESTADO, areasAdaptativas, calculoDasMetas, carregarDadosDasMetas, fmtData, planosDasSemanas, redondo, type AnkiDia, type AulaT, type BaralhoT, type Livro } from "@/lib/metas";
 import { corDaNota } from "@/lib/cores";
 import { DetalheDaMeta } from "./detalhe-meta";
 import { VisaoAno } from "./visao-ano";
@@ -114,13 +114,28 @@ export default function Temporadas() {
   const desdeHoje = hoje > t.comeca_em ? hoje : t.comeca_em;
   const diasRestantes = passada ? 0 : diasEntre(desdeHoje > hoje ? desdeHoje : hoje, fimExecucao);
   const semanaAtual = execucao.findIndex((w) => hoje >= w.de && hoje <= w.ate);
-  const notas = execucao.map((w) => (w.de > hoje ? null : execucaoDaSemana(reg, t, planoCompleto, w.de, w.ate > hoje ? hoje : w.ate, rend)));
+
+  // ---- previsão de cada meta (a mesma conta do Dashboard: lib/metas) ----
+  const minhasMetas = metas.filter((m) => registro && m.temporada_id === registro.id);
+  // nas áreas com metas, o plano vem delas e se adapta a cada semana
+  const adaptativas = areasAdaptativas(t, minhasMetas);
+  const calc = calculoDasMetas(t, reg, planoCompleto, { livros, aulas, pastas, ankiDias, baralhos, ppm }, adaptativas);
+  const { previsao, contagem, converte, feitoNaTemporada, ateHoje } = calc;
+  const planos = planosDasSemanas(t, reg, planoCompleto, calc, minhasMetas);
+  const notaDa = (w: { de: string; ate: string }) => {
+    const p = planos.daSemana(w.de);
+    return detalheDaSemana(reg, t, p.plano, w.de, w.ate > hoje ? hoje : w.ate, rend, p.cumpridas);
+  };
+  const notas = execucao.map((w) => (w.de > hoje ? null : notaDa(w).nota));
   const feitas = notas.filter((n): n is number => n !== null);
   const mediaExec = feitas.length ? feitas.reduce((a, b) => a + b, 0) / feitas.length : null;
   // a semana aberta no detalhe (a atual, se nada for escolhido)
   const iSel = semanaSel !== null && semanaSel < execucao.length && notas[semanaSel] !== null ? semanaSel : semanaAtual >= 0 ? semanaAtual : notas.findLastIndex((n) => n !== null);
   const wSel = iSel >= 0 ? execucao[iSel] : null;
-  const detalhe = wSel ? detalheDaSemana(reg, t, planoCompleto, wSel.de, wSel.ate > hoje ? hoje : wSel.ate, rend) : null;
+  const detalhe = wSel ? notaDa(wSel) : null;
+  // o plano por dia mostrado na tabela: o da semana atual (ou o da semana escolhida, numa season passada)
+  const wPlano = semanaAtual >= 0 ? execucao[semanaAtual] : wSel ?? execucao[0];
+  const planoDaVez = wPlano ? planos.daSemana(wPlano.de).plano : planoCompleto;
 
   async function mudar(campos: Partial<Temporada>) {
     const novo = await salvarTemporada({
@@ -136,9 +151,6 @@ export default function Temporadas() {
     return mudar({ leitura_junta: true, plano: { ...t.plano, leitura: soma, estudos: 0 }, unidades: { leitura: "palavras" } });
   }
 
-  // ---- previsão de cada meta (a mesma conta do Dashboard: lib/metas) ----
-  const calc = calculoDasMetas(t, reg, planoCompleto, { livros, aulas, pastas, ankiDias, baralhos, ppm });
-  const { previsao, contagem, converte, feitoNaTemporada, ateHoje } = calc;
   const COR = COR_ESTADO;
   async function marcarContagem(m: Meta, delta: 1 | -1) {
     let refs = [...m.refs];
@@ -180,8 +192,7 @@ export default function Temporadas() {
     );
   }
 
-  const minhasMetas = metas.filter((m) => registro && m.temporada_id === registro.id);
-  const previsoes = new Map(minhasMetas.map((m) => [m.id!, previsao(m)]));
+  const previsoes =new Map(minhasMetas.map((m) => [m.id!, previsao(m)]));
   // Idiomas leva o nome do idioma quando há um só (Inglês)
   const nomeDaArea = (a: Area) => (a === "idiomas" && idiomas.length === 1 ? idiomas[0] : junta && a === "leitura" ? "Leitura + Estudos" : AREAS.find((x) => x.id === a)!.nome);
   // as metas na ordem das áreas: Leitura, Estudos, Inglês…
@@ -221,14 +232,16 @@ export default function Temporadas() {
   // uma linha do plano por área (a tabela no computador e a lista no celular usam as mesmas contas)
   // juntas, a Leitura vira "Leitura + Estudos" e os Estudos saem do plano
   const linhasDoPlano = AREAS.filter((a) => !(junta && a.id === "estudos")).map((x) => junta && x.id === "leitura" ? { ...x, nome: "Leitura + Estudos" } : x).map((a) => {
-    const p = plano(a.id);
+    const adapta = adaptativas.has(a.id);
+    const p = adapta ? planoDaVez[a.id] : plano(a.id);
     const un = u(a.id);
     const feito = feitoNaTemporada(a.id);
     const hojeFeito = feitoEm(reg, a.id, un, hoje, hoje);
     const pctHoje = p > 0 ? hojeFeito / p : null;
     const mt = metaTotal(a.id);
     const precisa = passada ? 0 : Math.max(0, mt.total - feito) / Math.max(1, diasRestantes);
-    const corPrecisa = precisa <= 0 ? "var(--muted)" : precisa <= ritmo[a.id] ? "var(--good)" : precisa <= p ? "var(--warn)" : "var(--critical)";
+    // com o plano das metas, o plano sempre cobre: só o ritmo pode faltar
+    const corPrecisa = precisa <= 0 ? "var(--muted)" : precisa <= ritmo[a.id] ? "var(--good)" : adapta || precisa <= p ? "var(--warn)" : "var(--critical)";
     const vazio = p === 0 && feito < 1 && !mt.daMeta;
     // por dia: só o número (a unidade está na caixa do plano); totais em minutos viram horas
     const dia = (v: number) => (v >= 0.5 ? nf.format(un === "cartoes" && v < 10 && v % 1 ? Math.round(v * 10) / 10 : Math.round(v)) : "—");
@@ -243,11 +256,18 @@ export default function Temporadas() {
       texto: `${qSem(sem.feito)} de ${qSem(sem.plano)}`,
       explica: `Feito ${qSem(sem.feito)} de ${qSem(sem.plano)} planejados (${detalhe.dias} ${detalhe.dias === 1 ? "dia" : "dias"} × o plano diário) · pesa ${Math.round((sem.peso / detalhe.areas.reduce((n, y) => n + y.peso, 0)) * 100)}% da nota`,
     } : null;
-    return { a, p, un, feito, hojeFeito, pctHoje, mt, precisa, corPrecisa, vazio, dia, tot, curto, semana };
+    return { a, p, un, adapta, feito, hojeFeito, pctHoje, mt, precisa, corPrecisa, vazio, dia, tot, curto, semana };
   });
   type LinhaDoPlano = (typeof linhasDoPlano)[number];
-  /** a caixa do plano: o número por dia e a unidade (o plano é convertido pelo seu ritmo ao trocar a unidade) */
-  const campoPlano = ({ a, p, un }: LinhaDoPlano) => (
+  /** a caixa do plano: o número por dia e a unidade (o plano é convertido pelo seu ritmo ao trocar a unidade);
+   *  numa área com metas, o plano vem delas (só leitura) */
+  const campoPlano = ({ a, p, un, adapta, dia }: LinhaDoPlano) => adapta ? (
+    <span className="inline-flex items-center rounded-lg border border-dashed border-line"
+      title={`Plano das metas: o que faltava delas no começo da semana ÷ os dias que restavam da season. Recalculado toda segunda; adiantar alivia a semana seguinte, atrasar aperta.${p < 0.5 ? " Metas entregues: nada mais a cobrar." : ""}`}>
+      <span className="w-[4.4rem] xl:w-[4.6rem] py-1 xl:py-0.5 pl-2 text-right text-sm tabular-nums text-ink">{dia(p)}</span>
+      <span className="w-[4.6rem] xl:w-[3.9rem] pl-2 inline-flex items-center gap-1 text-xs text-muted"><RefreshCw size={10} aria-hidden />{un === "palavras" ? "pal." : un === "cartoes" ? "novos" : "min"}</span>
+    </span>
+  ) : (
     <span className="inline-flex items-center rounded-lg border border-line bg-surface focus-within:border-ink/40">
       <input type="number" min={0} step={un === "palavras" ? 500 : un === "cartoes" ? 1 : 5} aria-label={`Plano de ${a.nome} (${NOME_UNIDADE[un]}/dia)`}
         title={registro ? "O plano é salvo ao mudar" : "Mude o valor para guardar o plano desta season"}
@@ -282,7 +302,7 @@ export default function Temporadas() {
 
   return (
     <Page title="Season"
-      ajuda={<>O ano em 12 semanas, no ritmo das estações: planeje cada season com o seu ritmo real. Cada semana ganha uma nota de execução: o que você fez em cada área × o plano dos dias da semana (85% ou mais é uma semana bem executada). Toque numa barra para ver a semana no plano.</>}
+      ajuda={<>O ano em 12 semanas, no ritmo das estações: planeje cada season com o seu ritmo real. Cada semana ganha uma nota de execução: o que você fez em cada área × o plano dos dias da semana (85% ou mais é uma semana bem executada). Nas áreas com metas, o plano vem delas: a cada segunda, o que falta ÷ os dias que restam; com as metas entregues, a área não cobra mais nada. Toque numa barra para ver a semana no plano.</>}
       actions={
         <div className="seg" role="tablist" aria-label="Visão">
           {([["temporada", "Season"], ["ano", "Ano"]] as const).map(([k, l]) => (
@@ -393,7 +413,7 @@ export default function Temporadas() {
             meta={detalhe && wSel ? (
               // quebra em vez de cortar: a frase da semana é o "por quê" da nota
               <span className="whitespace-normal">
-                {periodo(wSel.de, fimSel)}{wSel.ate > hoje ? " (até hoje)" : ""} · {detalhe.areas.length === 0 ? "sem plano nesta season: defina quanto por dia em cada área"
+                {periodo(wSel.de, fimSel)}{wSel.ate > hoje ? " (até hoje)" : ""} · {detalhe.areas.length === 0 ? (planos.cumpridas ? <span style={{ color: "var(--good)" }}>metas entregues: nada mais a cobrar</span> : "sem plano nesta season: defina quanto por dia em cada área")
                   : pior && pior.perde >= 0.01 ? <>quem mais puxou para baixo: <b className="font-medium text-ink">{nomeDaArea(pior.area)}</b> (−{Math.round(pior.perde * 100)} pontos)</>
                   : <span style={{ color: "var(--good)" }}>todas as áreas no plano</span>}
               </span>
@@ -464,7 +484,7 @@ export default function Temporadas() {
                   <th className="!text-left !pl-0">Área</th>
                   <th title="Média por dia nos últimos 28 dias">Seu ritmo</th>
                   <th title="Quanto precisa por dia, daqui ao fim da season, para chegar à meta total">Precisa</th>
-                  <th className="!text-center">Plano</th>
+                  <th className="!text-center" title="Quanto por dia. Nas áreas com metas (↻), vem delas: o que faltava no começo da semana ÷ os dias que restavam">Plano</th>
                   <th title="O que já fez hoje e quanto isso é do plano do dia">Hoje</th>
                   {detalhe && <th title="O que fez na semana × o plano dos dias dela: é o que entra na nota da semana">Execução</th>}
                   <th className="!pr-0" title="Das metas: o que já fez + o que falta nos livros, aulas… Sem meta (≈): o plano × os dias da season">Feito / meta</th>
@@ -479,7 +499,7 @@ export default function Temporadas() {
                         <span className="ml-1.5 text-xs text-faint">{l.un === "palavras" ? "palavras" : l.un === "cartoes" ? "cartões novos" : "minutos"}</span></td>
                       <td className="text-muted" title={l.un === "min" ? undefined : `≈ ${Math.round(ritmoMin[a.id])} min/dia`}>{dia(ritmo[a.id])}</td>
                       <td style={{ color: l.corPrecisa }}
-                        title={l.precisa > 0 ? (l.precisa <= ritmo[a.id] ? "Seu ritmo dá conta" : l.precisa <= p ? "Seu ritmo não dá conta; seguindo o plano, dá" : "Nem o plano dá conta: aumente o plano ou reveja a meta") : undefined}>
+                        title={l.precisa > 0 ? (l.precisa <= ritmo[a.id] ? "Seu ritmo dá conta" : l.adapta || l.precisa <= p ? "Seu ritmo não dá conta; seguindo o plano, dá" : "Nem o plano dá conta: aumente o plano ou reveja a meta") : undefined}>
                         {l.precisa > 0 ? dia(l.precisa) : "—"}
                       </td>
                       <td className="!text-center">{campoPlano(l)}</td>

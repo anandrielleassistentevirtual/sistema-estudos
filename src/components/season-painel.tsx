@@ -12,7 +12,7 @@ import { supabase } from "@/lib/supabase/client";
 import { addDays, dayKey } from "@/lib/dates";
 import { corDaNota } from "@/lib/cores";
 import { loadLanguages } from "@/lib/languages";
-import { calculoDasMetas, carregarDadosDasMetas, fmtData, planoCompletoDe, type Previsao } from "@/lib/metas";
+import { areasAdaptativas, calculoDasMetas, carregarDadosDasMetas, fmtData, planoCompletoDe, planosDasSemanas, type Previsao } from "@/lib/metas";
 import {
   AREAS, carregarTemporadas, estacaoDe, execucaoDaSemana, nomeDaTemporada, registrosDa, rendimento, semanasDa, tempoPorArea,
   type Estacao, type Meta,
@@ -41,20 +41,29 @@ export function SeasonPainel() {
     const idioma = langs.length === 1 ? langs[0].name : null;
     if (!t) { setS({ nome, estacao: e.estacao, planejada: false, semana: -1, semanas: [], diasRestantes: 0, fim: e.fim, metas: [], idioma }); return; }
     const sessenta = dayKey(addDays(new Date(), -60));
-    const desde = t.comeca_em < sessenta ? t.comeca_em : sessenta;
+    // desde a segunda-feira da 1ª semana (a nota dela conta a semana inteira)
+    const ini = semanasDa(t).execucao[0]?.de ?? t.comeca_em;
+    const desde = ini < sessenta ? ini : sessenta;
     const [bruto, dados] = await Promise.all([tempoPorArea(desde), carregarDadosDasMetas(desde)]);
     const reg = registrosDa(t, bruto); // Leitura e Estudos juntos, se a season junta
     const plano = planoCompletoDe(t, reg);
-    const calc = calculoDasMetas(t, reg, plano, dados);
+    const minhas = metas.filter((m) => m.temporada_id === t.id);
+    const calc = calculoDasMetas(t, reg, plano, dados, areasAdaptativas(t, minhas));
+    // nas áreas com metas, o plano de cada semana vem delas (a mesma conta da página da Season)
+    const planos = planosDasSemanas(t, reg, plano, calc, minhas);
     const rend = rendimento(reg);
     const hoje = dayKey();
     const { execucao } = semanasDa(t);
     setS({
       nome, estacao: e.estacao, planejada: true, idioma,
       semana: execucao.findIndex((w) => hoje >= w.de && hoje <= w.ate),
-      semanas: execucao.map((w) => ({ ...w, nota: w.de > hoje ? null : execucaoDaSemana(reg, t, plano, w.de, w.ate > hoje ? hoje : w.ate, rend) })),
+      semanas: execucao.map((w) => {
+        if (w.de > hoje) return { ...w, nota: null };
+        const p = planos.daSemana(w.de);
+        return { ...w, nota: execucaoDaSemana(reg, t, p.plano, w.de, w.ate > hoje ? hoje : w.ate, rend, p.cumpridas) };
+      }),
       diasRestantes: calc.diasRestantes, fim: calc.fimExecucao,
-      metas: metas.filter((m) => m.temporada_id === t.id).map((m) => ({ m, p: calc.previsao(m) })),
+      metas: minhas.map((m) => ({ m, p: calc.previsao(m) })),
     });
   }, []);
   useEffect(() => { void carregar().catch(() => {}); }, [carregar]);

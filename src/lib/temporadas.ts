@@ -215,8 +215,9 @@ export interface AreaDaSemana { area: Area; un: Unidade; plano: number; feito: n
 /**
  * Nota da semana, área por área (como no método das 12 semanas): para cada área com plano, o quanto do
  * planejado foi feito (até 100%), com peso pelo tempo que o plano pede. `perde` = pontos que a área tirou da nota.
+ * `cumpridas`: as metas da season já foram todas entregues; uma semana sem nada a cobrar vale 100%.
  */
-export function detalheDaSemana(r: Registros, t: Pick<Temporada, "unidades">, plano: Record<Area, number>, de: string, ate: string, rend: Record<Area, number>) {
+export function detalheDaSemana(r: Registros, t: Pick<Temporada, "unidades">, plano: Record<Area, number>, de: string, ate: string, rend: Record<Area, number>, cumpridas = false) {
   const dias = Math.round((parseDay(ate).getTime() - parseDay(de).getTime()) / 864e5) + 1;
   const areas: AreaDaSemana[] = [];
   for (const a of AREAS) {
@@ -229,12 +230,12 @@ export function detalheDaSemana(r: Registros, t: Pick<Temporada, "unidades">, pl
   }
   const total = areas.reduce((n, x) => n + x.peso, 0);
   for (const x of areas) x.perde = total ? (x.peso / total) * (1 - x.pct) : 0;
-  return { nota: total ? areas.reduce((n, x) => n + x.peso * x.pct, 0) / total : null, areas, dias };
+  return { nota: total ? areas.reduce((n, x) => n + x.peso * x.pct, 0) / total : cumpridas ? 1 : null, areas, dias };
 }
 
 /** Nota da semana (0 a 1): 85% ou mais é uma semana bem executada. */
-export function execucaoDaSemana(r: Registros, t: Pick<Temporada, "unidades">, plano: Record<Area, number>, de: string, ate: string, rend: Record<Area, number>) {
-  return detalheDaSemana(r, t, plano, de, ate, rend).nota;
+export function execucaoDaSemana(r: Registros, t: Pick<Temporada, "unidades">, plano: Record<Area, number>, de: string, ate: string, rend: Record<Area, number>, cumpridas = false) {
+  return detalheDaSemana(r, t, plano, de, ate, rend, cumpridas).nota;
 }
 
 export async function carregarTemporadas(): Promise<{ temporadas: Temporada[]; metas: Meta[] }> {
