@@ -74,8 +74,9 @@ export interface Meta {
   alvo: number;
   refs: string[];
   posicao?: number;
-  /** meta do Anki: "total" (o baralho chega a N cartões), "criados" (N cartões novos) ou "revisoes" */
-  medida?: "total" | "criados" | "revisoes" | null;
+  /** meta do Anki: "total" (o baralho chega a N cartões), "criados" (N cartões novos) ou "revisoes";
+   *  meta de contagem: "pesos" = conta sozinha os dias com peso anotado na Saúde */
+  medida?: "total" | "criados" | "revisoes" | "pesos" | null;
   /** meta de contagem: até quando, e o nome do que se conta ("aulas"); refs = a data de cada item feito */
   prazo?: string | null;
   unidade?: string | null;
@@ -244,8 +245,22 @@ export async function carregarTemporadas(): Promise<{ temporadas: Temporada[]; m
     sb.from("temporadas").select("id,ano,estacao,inicio,fim,comeca_em,plano,unidades,nota,leitura_junta").order("inicio"),
     sb.from("temporada_metas").select("id,temporada_id,area,tipo,titulo,alvo,refs,posicao,medida,prazo,unidade,created_at").order("posicao").order("created_at"),
   ]);
-  return { temporadas: (t.data as Temporada[] | null) ?? [], metas: (m.data as Meta[] | null) ?? [] };
+  const metas = (m.data as Meta[] | null) ?? [];
+  // metas que contam sozinhas os dias com peso anotado (Saúde → Alimentação): os dias viram os refs
+  const pesos = metas.filter(ehMetaDePeso);
+  if (pesos.length) {
+    const desde = pesos.map((x) => inicioDaContagem(x)).sort()[0];
+    const { data } = await sb.from("dieta_pesos").select("dia").gte("dia", desde).order("dia");
+    const dias = ((data as { dia: string }[] | null) ?? []).map((p) => p.dia);
+    for (const x of pesos) x.refs = dias.filter((d) => d >= inicioDaContagem(x) && (!x.prazo || d <= x.prazo));
+  }
+  return { temporadas: (t.data as Temporada[] | null) ?? [], metas };
 }
+
+/** Meta de contagem que se preenche sozinha com os dias em que você anotou o peso. */
+export const ehMetaDePeso = (m: Pick<Meta, "tipo" | "medida">) => m.tipo === "contagem" && m.medida === "pesos";
+/** Primeiro dia de uma meta de contagem (o dia em que foi criada). */
+export const inicioDaContagem = (m: Pick<Meta, "created_at">) => (m.created_at ? dayKey(new Date(m.created_at)) : dayKey());
 
 export async function salvarTemporada(t: Temporada): Promise<Temporada> {
   const { id, ...campos } = t;

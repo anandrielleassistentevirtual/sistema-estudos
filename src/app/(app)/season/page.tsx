@@ -3,6 +3,7 @@
  * Temporadas: o ano de 12 semanas no ritmo das estações. Uma tela só, de cima para baixo: onde estou (a estação,
  * as semanas e a execução), as metas cabem? (os mesmos cartões do Dashboard) e o plano por área, para ajustar.
  */
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { CardHead, Empty, Page } from "@/components/page";
@@ -14,7 +15,7 @@ import { addDays, dayKey, fmtDuration, nf, nfc, parseDay, weekStart } from "@/li
 import type { PastaEstudo } from "@/lib/estudos";
 import { loadLanguages } from "@/lib/languages";
 import {
-  AREAS, NOME_UNIDADE, UNIDADES, areaEfetiva, carregarTemporadas, registrosDa, detalheDaSemana, diasEntre, estacaoDe, feitoEm, limites, nomeDaTemporada,
+  AREAS, NOME_UNIDADE, UNIDADES, areaEfetiva, carregarTemporadas, registrosDa, detalheDaSemana, diasEntre, ehMetaDePeso, estacaoDe, feitoEm, limites, nomeDaTemporada,
   rendimento, ritmoPorArea, salvarTemporada, semanasDa, tempoPorArea, unidadeDe, vizinha,
   type Area, type Estacao, type Meta, type Registros, type Temporada, type Unidade,
 } from "@/lib/temporadas";
@@ -164,8 +165,16 @@ export default function Temporadas() {
   function reguaDaContagem(m: Meta) {
     const c = contagem(m);
     const meta = Math.ceil(c.porDia);
+    // até 60 quadrados: numa meta mais longa, a janela anda com o dia de hoje (30 dias para trás)
+    const total = diasEntre(c.ini, c.prazo);
+    let ini = c.ini;
+    if (total > 60) {
+      const atras = dayKey(addDays(parseDay(hoje), -29)), ultimo = dayKey(addDays(parseDay(c.prazo), -59));
+      ini = [c.ini, atras < ultimo ? atras : ultimo].sort()[1];
+    }
     const dias: string[] = [];
-    for (let d = parseDay(c.ini); dayKey(d) <= c.prazo && dias.length < 60; d = addDays(d, 1)) dias.push(dayKey(d));
+    for (let d = parseDay(ini); dayKey(d) <= c.prazo && dias.length < 60; d = addDays(d, 1)) dias.push(dayKey(d));
+    const doPeso = ehMetaDePeso(m);
     const noDia = (k: string) => m.refs.filter((x) => x === k).length;
     const un = m.unidade || "itens";
     return (
@@ -182,7 +191,11 @@ export default function Temporadas() {
             );
           })}
         </div>
-        {c.falta > 0 && hoje <= c.prazo && (
+        {doPeso ? (
+          // conta sozinha: cada dia com peso anotado na Saúde é um quadrado verde
+          <Link href="/saude/alimentacao" className="ml-auto shrink-0 text-xs text-muted hover:text-ink whitespace-nowrap"
+            title="Esta meta conta sozinha os dias em que você anota o peso em Saúde → Alimentação">anotar o peso →</Link>
+        ) : c.falta > 0 && hoje <= c.prazo && (
           <span className="ml-auto flex items-center gap-1.5 sm:gap-1 shrink-0">
             <button className="btn btn-ghost px-3 py-1.5 sm:px-1.5 sm:py-0.5 text-sm sm:text-xs" title="Desfazer a última" disabled={!m.refs.length} onClick={() => void marcarContagem(m, -1)}>−1</button>
             <button className="btn px-3.5 py-1.5 sm:px-2 sm:py-0.5 text-sm sm:text-xs" title={`Marcar 1 ${un.replace(/s$/, "")} feita hoje`} onClick={() => void marcarContagem(m, 1)}><Plus size={13} /> 1<span className="sm:hidden">&nbsp;{un.replace(/s$/, "")}</span></button>

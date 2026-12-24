@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, Search, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { arvoreDePastas, caminhoDaPasta, faltam, subarvore, type PastaEstudo } from "@/lib/estudos";
-import { nf } from "@/lib/dates";
+import { dayKey, nf, parseDay } from "@/lib/dates";
 import { AREAS, type Area, type Meta } from "@/lib/temporadas";
 
 
@@ -77,7 +77,9 @@ export function NovaMeta({ temporadaId, livros, pastas, aulas, baralhos, posicao
   const [alvo, setAlvo] = useState(editar && ["palavras", "horas", "anki", "contagem", "lidas"].includes(editar.tipo) && editar.alvo ? String(editar.alvo) : "");
   const [unidade, setUnidade] = useState(editar?.unidade ?? "aulas");
   const [prazo, setPrazo] = useState(editar?.prazo ?? fimPadrao ?? "");
-  const [area, setArea] = useState<Area>(editar?.tipo === "horas" ? editar.area : "idiomas");
+  const [area, setArea] = useState<Area>(editar?.tipo === "horas" || editar?.tipo === "contagem" ? editar.area : "idiomas");
+  /** contagem que se preenche sozinha com os dias de peso anotado na Saúde */
+  const [peso, setPeso] = useState(editar?.medida === "pesos");
   // um nome que era o automático continua automático (acompanha os livros, o alvo…)
   const [titulo, setTitulo] = useState(() => {
     if (!editar || editar.tipo === "curso") return "";
@@ -116,8 +118,9 @@ export function NovaMeta({ temporadaId, livros, pastas, aulas, baralhos, posicao
       // as aulas ficam na ordem do curso
       refs: tipo === "lidas" ? [...escolhidos.map((id) => `b:${id}`), ...aulas.filter((a) => aulasSel.includes(a.id)).map((a) => `a:${a.id}`)]
         : tipo === "livros" ? escolhidos : tipo === "aulas" ? aulas.filter((a) => aulasSel.includes(a.id)).map((a) => a.id) : tipo === "anki" ? [baralho]
-        : tipo === "contagem" ? (editar?.tipo === "contagem" ? editar.refs : []) : [],
-      medida: tipo === "anki" ? medida : null,
+        // a de peso não guarda os dias: eles vêm da Saúde a cada vez
+        : tipo === "contagem" ? (peso ? [] : editar?.tipo === "contagem" && editar.medida !== "pesos" ? editar.refs : []) : [],
+      medida: tipo === "anki" ? medida : tipo === "contagem" && peso ? "pesos" : null,
     };
     if (tipo === "livros" && !escolhidos.length) return setErro("Escolha pelo menos um livro.");
     if (tipo === "aulas" && !aulasSel.length) return setErro("Marque pelo menos uma aula.");
@@ -130,7 +133,8 @@ export function NovaMeta({ temporadaId, livros, pastas, aulas, baralhos, posicao
       ? await sb.from("temporada_metas").update(m).eq("id", editar.id).select().single()
       : await sb.from("temporada_metas").insert(m).select().single();
     if (error) return setErro(error.message);
-    onSalva(data as Meta);
+    // a de peso já chega com os dias anotados (os mesmos de antes; os novos aparecem ao recarregar)
+    onSalva(peso && tipo === "contagem" ? { ...(data as Meta), refs: editar?.medida === "pesos" ? editar.refs : [] } : (data as Meta));
   }
 
   return (
@@ -282,7 +286,23 @@ export function NovaMeta({ temporadaId, livros, pastas, aulas, baralhos, posicao
               <select className="input mt-1" value={area} onChange={(e) => setArea(e.target.value as Area)}>
                 {AREAS.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
               </select></label>
-            <p className="text-xs text-muted">Cada dia você marca o que fez com “+1”; a meta mostra se está em dia e quanto precisa por dia.</p>
+            {prazo && (() => {
+              // quantos dias vão de hoje (ou do dia em que a meta foi criada) até o prazo: "todo dia" = 1 por dia
+              const de = editar?.created_at ? dayKey(new Date(editar.created_at)) : dayKey();
+              const dias = Math.max(1, Math.round((parseDay(prazo).getTime() - parseDay(de).getTime()) / 864e5) + 1);
+              const n = Number(alvo) || 0;
+              return (
+                <p className="text-xs text-muted flex flex-wrap items-center gap-x-2">
+                  {n > 0 && <span>= {nf.format(Math.round((n / dias) * 10) / 10)} por dia ({dias} dias)</span>}
+                  {n !== dias && <button type="button" className="underline hover:text-ink" onClick={() => setAlvo(String(dias))}>todo dia ({dias})</button>}
+                </p>
+              );
+            })()}
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
+              <input type="checkbox" className="mt-0.5" checked={peso} onChange={(e) => { setPeso(e.target.checked); if (e.target.checked && unidade === "aulas") setUnidade("pesagens"); }} />
+              <span>Contar sozinho os dias em que anoto o peso <span className="text-muted">(Saúde → Alimentação)</span></span>
+            </label>
+            <p className="text-xs text-muted">{peso ? "Cada dia com peso anotado conta 1; não precisa marcar nada aqui." : "Cada dia você marca o que fez com “+1”; a meta mostra se está em dia e quanto precisa por dia."}</p>
           </div>
         )}
 

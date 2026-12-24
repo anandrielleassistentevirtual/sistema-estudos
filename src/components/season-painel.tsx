@@ -132,7 +132,7 @@ export function SeasonPainel() {
             return (
               <CartaoMeta key={m.id} m={m} p={p} href={`/season#meta-${m.id}`} corArea={area.cor}
                 nomeArea={m.tipo === "lidas" ? "Leitura + Estudos" : m.area === "idiomas" && s.idioma ? s.idioma : area.nome}
-                rodape={m.tipo === "contagem" && p.estado !== "feita" && (
+                rodape={m.tipo === "contagem" && m.medida !== "pesos" && p.estado !== "feita" && (
                   <button className="btn py-0.5 px-2 text-xs" title={`Marcar 1 ${(m.unidade || "item").replace(/s$/, "")} feita hoje`} onClick={() => void maisUm(m)}><Plus size={12} /> 1</button>
                 )} />
             );
